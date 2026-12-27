@@ -1,0 +1,83 @@
+import AppKit
+import Testing
+@testable import Tiroir
+
+@MainActor
+struct PocketShelfTests {
+    @Test func foldingTransfersOnlyTheRemainingFilesOnce() {
+        let pocket = Pocket()
+        let shelf = PocketShelf(pocket: pocket)
+        let urls = (1...5).map { URL(filePath: "/tmp/Exemple-\($0)") }
+        pocket.add([urls[0]])
+        shelf.stage([urls[1], urls[2], urls[1]])
+        shelf.endDrag()
+        shelf.stage([urls[2], urls[3], urls[4]])
+        shelf.endDrag()
+        #expect(pocket.items == [urls[0]])
+        #expect(shelf.items == Array(urls.dropFirst()))
+        shelf.remove(urls[2])
+        shelf.fold()
+        #expect(shelf.items.isEmpty)
+        #expect(pocket.items == [urls[1], urls[3], urls[4], urls[0]])
+        shelf.fold()
+        #expect(pocket.notice == nil)
+        shelf.stage([urls[3], urls[2]])
+        shelf.fold()
+        #expect(pocket.items == [urls[2], urls[1], urls[3], urls[4], urls[0]])
+    }
+
+    @Test func cancellationAndConfidentialDragsPreserveTheCurrentBatch() {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let pocket = Pocket()
+        let shelf = PocketShelf(pocket: pocket)
+        let url = URL(filePath: "/tmp/Dossier")
+        shelf.stage([url])
+        shelf.endDrag()
+        board.setString("file:///tmp/privé", forType: .fileURL)
+        board.setData(Data(), forType: .init("org.nspasteboard.ConcealedType"))
+        shelf.inspect(board)
+        shelf.endDrag()
+        #expect(shelf.items == [url])
+        shelf.remove(url)
+        shelf.fold()
+        #expect(pocket.items.isEmpty)
+    }
+}
+
+extension PocketShelfTests {
+    @Test func anchorFollowsTheIconAndStaysInsideItsDisplay() {
+        let bounds = NSRect(x: -1440, y: 120, width: 1440, height: 820)
+        func position(_ x: CGFloat?) -> NSPoint {
+            let frame = x.map { NSRect(x: $0, y: 938, width: 32, height: 30) }
+            return PocketShelf.topLeft(in: bounds, button: frame, width: 360)
+        }
+        #expect(position(-600) == NSPoint(x: -764, y: 932))
+        #expect(position(-1440).x == -1432)
+        #expect(position(-34).x == -368)
+        #expect(position(nil) == NSPoint(x: -368, y: 934))
+    }
+
+    @Test func copyWritesFinderItemsAndPreservesClipboardIfMissing() throws {
+        let pocket = Pocket()
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "Plan du musée.txt")
+        try Data("Plan".utf8).write(to: file)
+        pocket.add([file, folder])
+        for url in [file, folder] {
+            #expect(pocket.copyFile(url, to: board))
+            #expect(board.types?.contains(.fileURL) == true)
+            let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+            #expect(urls == [url])
+        }
+        let last = board.changeCount
+        #expect(!pocket.copyFile(folder.appending(path: "absent"), to: board))
+        #expect(board.changeCount == last)
+        #expect(pocket.notice != nil)
+        #expect(pocket.items == [file, folder])
+    }
+}

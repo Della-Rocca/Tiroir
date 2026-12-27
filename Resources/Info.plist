@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>fr</string>
+	<key>CFBundleExecutable</key>
+	<string>Tiroir</string>
+	<key>CFBundleIconFile</key>
+	<string>Tiroir.icns</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.tiroir.macos</string>
+	<key>CFBundleName</key>
+	<string>Tiroir</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.15.0</string>
+	<key>CFBundleVersion</key>
+	<string>15</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Tiroir utilise vos listes pour afficher, ajouter et cocher des rappels depuis la barre des menus.</string>
+</dict>
+</plist>

@@ -1,0 +1,163 @@
+import AppKit
+import Combine
+
+extension Tool {
+    static let daily: [Tool] = [.notes, .reminders, .clipboard, .pocket, .caffeine]
+    static let creation: [Tool] = [.capture, .colors, .images, .pdf]
+    static let utilities = daily + creation
+
+    var menuTitle: String {
+        switch self {
+        case .capture: "Capture d’écran"
+        case .colors: "Couleurs et contraste"
+        case .clipboard: "Presse-papiers"
+        default: rawValue
+        }
+    }
+}
+
+enum LaunchAction: Hashable, Identifiable {
+    case open(Tool)
+    case capture(CaptureMode)
+    case sample
+
+    static let quick: [Self] = [.open(.dashboard), .sample]
+    static let captures = CaptureMode.allCases.map(Self.capture)
+    static let tools = Tool.utilities.map(Self.open)
+    static let all = quick + captures + tools
+
+    // Identifiants indépendants des libellés français et de l’ordre du menu.
+    var id: String {
+        switch self {
+        case .open(.dashboard): "menu"
+        case .sample: "sample"
+        case .open(let tool): "open.\(tool)"
+        case .capture(let mode): "capture.\(mode)"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .open(.dashboard): "Afficher le tableau de bord"
+        case .open(let tool): tool.menuTitle
+        case .sample: "Prélever une couleur"
+        case .capture(.text): "Copier du texte (OCR)"
+        case .capture(.scroll): "Faire une capture défilante"
+        case .capture(let mode): mode.help
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .open(.dashboard): "tray.2"
+        case .open(let tool): tool.icon
+        case .sample: "eyedropper"
+        case .capture(let mode): mode.symbol
+        }
+    }
+}
+
+@MainActor
+final class MenuPreferences: ObservableObject {
+    private let defaults: UserDefaults
+    @Published var favorites: Set<Tool> {
+        didSet { defaults.set(favorites.map(\.rawValue), forKey: "menu.favorites") }
+    }
+    @Published var icons: Set<Tool> {
+        didSet { defaults.set(icons.map(\.rawValue), forKey: "menu.icons") }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        favorites = Set((defaults.stringArray(forKey: "menu.favorites") ?? []).compactMap(Tool.init))
+        icons = Set((defaults.stringArray(forKey: "menu.icons") ?? []).compactMap(Tool.init))
+    }
+
+    var groups: [(title: String, tools: [Tool])] {
+        [("Favoris", Tool.utilities.filter(favorites.contains)),
+         ("Quotidien", Tool.daily.filter { !favorites.contains($0) }),
+         ("Création", Tool.creation.filter { !favorites.contains($0) })]
+            .filter { !$0.1.isEmpty }
+    }
+}
+
+@MainActor
+final class MenuBar: NSObject {
+    private unowned let app: Tiroir
+    private let main = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private var extras: [Tool: NSStatusItem] = [:]
+    private var observation: AnyCancellable?
+    var button: NSStatusBarButton? { main.button }
+
+    init(app: Tiroir) {
+        self.app = app
+        super.init()
+        main.autosaveName = "Tiroir.menu"
+        if let button {
+            button.target = self
+            button.action = #selector(openDirectly(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            installDrop(on: button)
+        }
+        observation = app.preferences.$icons.combineLatest(app.caffeine.$active)
+            .sink { [weak self] icons, active in self?.update(icons, active: active) }
+    }
+
+    private func installDrop(on button: NSStatusBarButton) {
+        let drop = StatusDropView(frame: button.bounds)
+        drop.autoresizingMask = [.width, .height]
+        drop.shelf = app.shelf
+        drop.registerForDraggedTypes(FileDrop.types)
+        button.addSubview(drop)
+    }
+
+    private func update(_ icons: Set<Tool>, active: Bool) {
+        for tool in Tool.utilities {
+            if !icons.contains(tool) {
+                if let item = extras.removeValue(forKey: tool) { NSStatusBar.system.removeStatusItem(item) }
+                continue
+            }
+            if extras[tool] == nil {
+                let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+                item.autosaveName = "Tiroir.\(tool)"
+                item.button?.target = self
+                item.button?.action = #selector(openDirectly(_:))
+                item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+                if tool == .pocket, let button = item.button { installDrop(on: button) }
+                extras[tool] = item
+            }
+            let running = active && tool == .caffeine
+            setIcon(extras[tool]?.button, symbol: running ? "cup.and.saucer.fill" : tool.icon,
+                    title: running ? "Caféine active" : tool.menuTitle)
+        }
+        let showCup = active && !icons.contains(.caffeine)
+        setIcon(button, symbol: showCup ? "cup.and.saucer.fill" : "tray.2",
+                title: active ? "Tiroir, Caféine active" : "Tiroir")
+    }
+
+    private func setIcon(_ button: NSButton?, symbol: String, title: String) {
+        button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+        button?.toolTip = title
+        button?.setAccessibilityLabel(title)
+    }
+
+    @objc private func openDirectly(_ sender: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        if sender === button || event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
+            app.openTool(.dashboard, at: sender, toggle: true)
+        } else if let tool = extras.first(where: { $0.value.button === sender })?.key {
+            app.openTool(tool, at: sender, toggle: true)
+        }
+    }
+
+    func shelfAnchor(on screen: NSScreen) -> NSView? {
+        [button, extras[.pocket]?.button].compactMap { $0 }.first {
+            Self.onScreen($0) && $0.window?.frame.intersects(screen.frame) == true
+        }
+    }
+
+    static func onScreen(_ view: NSView) -> Bool {
+        guard let window = view.window, window.isVisible else { return false }
+        return NSScreen.screens.contains { $0.frame.intersects(window.frame) }
+    }
+}

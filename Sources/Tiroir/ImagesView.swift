@@ -1,0 +1,73 @@
+import SwiftUI
+
+struct ImagesView: View {
+    let app: Tiroir
+    @ObservedObject var batch: FileBatch<URL>
+    @Binding var settings: ImageSettings
+
+    var body: some View {
+        ToolStack {
+            if batch.items.isEmpty {
+                FilePlaceholder(icon: "photo.on.rectangle", title: "Convertir des images",
+                                detail: "Déposez des images pour changer leur format, les redimensionner ou les compresser.",
+                                choose: app.chooseInputs)
+                if let message = batch.message { FileMessage(message) }
+            } else {
+                Group {
+                    BatchToolbar(label: batch.items.count == 1 ? "1 image" : "\(batch.items.count) images",
+                                 choose: app.chooseInputs, clear: batch.clear)
+                    List(batch.items, id: \.self) { url in
+                        HStack(spacing: 8) {
+                            FileThumbnail(source: .image(url))
+                            Text(verbatim: url.lastPathComponent)
+                                .truncationMode(.middle).lineLimit(1).help(url.path)
+                            Spacer(minLength: 0)
+                            RemoveButton(label: "Retirer cette image") { batch.remove(url) }
+                        }
+                        .padding(.vertical, 3)
+                    }
+                    .toolList()
+                    Divider()
+                    options
+                }
+                .disabled(batch.progress != nil)
+                BatchFooter(batch: batch, caffeine: app.caffeine, toPocket: app.addToPocket, export: {
+                    if let folder = app.destination() { batch.convert(to: folder, settings: settings) }
+                }, valid: settings.valid)
+            }
+        }
+        .onChange(of: settings) { batch.resetResult() }
+    }
+
+    private var options: some View {
+        VStack(spacing: 9) {
+            Picker("Format de sortie", selection: $settings.format) {
+                ForEach(ImageFormat.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden()
+            if settings.format != .png {
+                HStack {
+                    Text("Qualité")
+                    Slider(value: $settings.quality, in: 0.05...1, step: 0.01)
+                        .accessibilityLabel("Qualité de compression")
+                    Text("\(Int((settings.quality * 100).rounded())) %").monospacedDigit()
+                        .frame(width: 50, alignment: .trailing)
+                }
+            }
+            HStack {
+                Toggle("Limiter le grand côté", isOn: $settings.resize)
+                Spacer()
+                TextField("Pixels", text: $settings.dimension)
+                    .frame(width: 70).multilineTextAlignment(.trailing)
+                    .textFieldStyle(.roundedBorder)
+                    .foregroundStyle(settings.valid ? Color.primary : Color.red)
+                    .disabled(!settings.resize).accessibilityLabel("Limite en pixels")
+                Text("px")
+            }
+            if !settings.valid { FileMessage("Saisissez un nombre entier entre 1 et 100 000 px.") }
+            Toggle("Supprimer les métadonnées", isOn: $settings.strip)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .controlSize(.small)
+    }
+}

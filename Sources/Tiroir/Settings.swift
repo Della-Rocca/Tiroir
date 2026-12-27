@@ -1,0 +1,224 @@
+import AppKit
+import Carbon.HIToolbox
+import SwiftUI
+
+@MainActor
+final class SettingsWindow: NSWindowController, NSToolbarDelegate {
+    private static let tools = NSToolbarItem.Identifier("menu")
+    private static let keys = NSToolbarItem.Identifier("shortcuts")
+    private let preferences: MenuPreferences
+    private let shortcuts: GlobalShortcuts
+
+    init(preferences: MenuPreferences, shortcuts: GlobalShortcuts) {
+        self.preferences = preferences
+        self.shortcuts = shortcuts
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 478),
+                              styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        super.init(window: window)
+        window.title = "Réglages de Tiroir"
+        window.isReleasedWhenClosed = false
+        let toolbar = NSToolbar(identifier: "Tiroir.Settings")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconAndLabel
+        window.toolbarStyle = .preference
+        window.toolbar = toolbar
+        select(Self.tools)
+        window.center()
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func present() {
+        NSApp.activate()
+        showWindow(nil)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.tools, Self.keys] }
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarAllowedItemIdentifiers(toolbar) }
+    func toolbarSelectableItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarAllowedItemIdentifiers(toolbar) }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
+                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        let item = NSToolbarItem(itemIdentifier: id)
+        item.label = id == Self.tools ? "Barre des menus" : "Raccourcis"
+        item.image = NSImage(systemSymbolName: id == Self.tools ? "menubar.rectangle" : "keyboard",
+                             accessibilityDescription: item.label)
+        item.target = self
+        item.action = #selector(changePage(_:))
+        return item
+    }
+
+    @objc private func changePage(_ sender: NSToolbarItem) { select(sender.itemIdentifier) }
+
+    private func select(_ id: NSToolbarItem.Identifier) {
+        guard let window else { return }
+        window.makeFirstResponder(nil)
+        window.toolbar?.selectedItemIdentifier = id
+        if id == Self.tools {
+            window.contentViewController = NSHostingController(rootView: MenuSettings(preferences: preferences))
+        } else {
+            window.contentViewController = NSHostingController(rootView: ShortcutSettings(shortcuts: shortcuts))
+        }
+    }
+}
+
+private struct MenuSettings: View {
+    @ObservedObject var preferences: MenuPreferences
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            GroupBox {
+                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 10) {
+                    GridRow {
+                        Text("Outil").frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Favori").gridColumnAlignment(.center)
+                        Text("Icône séparée").gridColumnAlignment(.center)
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    Divider()
+                    ForEach(Tool.utilities, id: \.self) { tool in
+                        GridRow {
+                            Label(tool.menuTitle, systemImage: tool.icon)
+                            Toggle("Ajouter \(tool.menuTitle) aux favoris",
+                                   isOn: includes(tool, in: $preferences.favorites))
+                                .toggleStyle(.checkbox)
+                                .labelsHidden()
+                            Toggle("Afficher \(tool.menuTitle) dans la barre des menus",
+                                   isOn: includes(tool, in: $preferences.icons))
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                                .labelsHidden()
+                        }
+                        .frame(minHeight: 22)
+                    }
+                }
+                .padding(10)
+            }
+            HStack(spacing: 16) {
+                Text("Les favoris apparaissent en haut de la barre latérale. Un clic droit sur une icône ouvre l’accueil.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button("Réinitialiser") {
+                    preferences.favorites = []
+                    preferences.icons = []
+                }
+                .help("Retirer les favoris et les icônes séparées")
+                .disabled(preferences.favorites.isEmpty && preferences.icons.isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 540, height: 478)
+    }
+
+    private func includes(_ tool: Tool, in selection: Binding<Set<Tool>>) -> Binding<Bool> {
+        Binding(get: { selection.wrappedValue.contains(tool) }, set: { enabled in
+            if enabled { selection.wrappedValue.insert(tool) }
+            else { selection.wrappedValue.remove(tool) }
+        })
+    }
+}
+
+private struct ShortcutSettings: View {
+    @ObservedObject var shortcuts: GlobalShortcuts
+    @State private var failure: String?
+    @State private var confirming = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            List {
+                Section("Accès rapide") { ForEach(LaunchAction.quick, content: row) }
+                Section("Captures d’écran") { ForEach(LaunchAction.captures, content: row) }
+                Section("Ouvrir un outil") { ForEach(LaunchAction.tools, content: row) }
+            }
+            .listStyle(.inset)
+            .environment(\.defaultMinListRowHeight, 30)
+            Divider()
+            HStack(spacing: 16) {
+                Text("Ces raccourcis fonctionnent aussi depuis les autres apps. Échap annule la saisie.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button("Suggestions…") { confirming = true }
+                    .disabled(suggestions.isEmpty)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+        }
+        .frame(width: 540, height: 478)
+        .alert("Ajouter ces raccourcis ?", isPresented: $confirming) {
+            Button("Annuler", role: .cancel) {}
+            Button("Ajouter") { apply(suggestions) }
+        } message: {
+            Text(suggestions.map { "\($1.displayString)   \($0.title)" }.joined(separator: "\n"))
+        }
+        .alert("Raccourci indisponible", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK") { failure = nil }
+        } message: {
+            Text(failure ?? "")
+        }
+    }
+
+    private func row(_ action: LaunchAction) -> some View {
+        let chord = shortcuts.chord(for: action.id)
+        return HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(action.title, systemImage: action.symbol)
+                if let problem = shortcuts.problem(for: action.id) {
+                    Label(problem, systemImage: "exclamationmark.triangle")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            ShortcutRecorder(displayString: chord?.displayString, onRecordingChange: { recording in
+                if recording { shortcuts.beginRecording() } else { shortcuts.endRecording() }
+            }, onRecord: { code, flags in
+                apply([(action, KeyChord(keyCode: code, modifiers: flags))])
+            }, onClear: { apply([(action, nil)]) })
+            .frame(width: 158, height: 26)
+            .accessibilityLabel("Raccourci pour \(action.title)")
+            Button("Retirer le raccourci de \(action.title)", systemImage: "xmark.circle.fill") {
+                apply([(action, nil)])
+            }
+            .buttonStyle(.borderless)
+            .labelStyle(.iconOnly)
+            .foregroundStyle(.secondary)
+            .help("Retirer le raccourci")
+            .disabled(chord == nil)
+            .opacity(chord == nil ? 0 : 1)
+        }
+    }
+
+    private var suggestions: [(LaunchAction, KeyChord)] {
+        let keys: [(LaunchAction, Int)] = [
+            (.open(.dashboard), kVK_ANSI_T), (.open(.notes), kVK_ANSI_N), (.open(.clipboard), kVK_ANSI_V),
+            (.capture(.region), kVK_ANSI_S), (.capture(.text), kVK_ANSI_O), (.sample, kVK_ANSI_C)
+        ]
+        return keys.compactMap { action, code in
+            guard shortcuts.chord(for: action.id) == nil else { return nil }
+            return (action, KeyChord(keyCode: UInt16(code), modifiers: [.control, .option]))
+        }
+    }
+
+    private func apply(_ changes: [(LaunchAction, KeyChord?)]) {
+        var errors: [String] = []
+        for (action, chord) in changes {
+            do {
+                try shortcuts.set(chord, for: action.id)
+            } catch GlobalShortcutError.duplicate {
+                if let chord, let other = LaunchAction.all.first(where: { shortcuts.chord(for: $0.id) == chord }) {
+                    errors.append("\(chord.displayString) est déjà attribué à « \(other.title) ».")
+                } else {
+                    errors.append(GlobalShortcutError.duplicate.localizedDescription)
+                }
+            } catch {
+                errors.append("\(action.title)\n\(error.localizedDescription)")
+            }
+        }
+        if !errors.isEmpty { failure = errors.joined(separator: "\n\n") }
+    }
+}

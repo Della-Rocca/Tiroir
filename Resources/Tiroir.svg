@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Tiroir</title>
+  <defs>
+    <linearGradient id="box" x2="0" y2="1">
+      <stop stop-color="#335b68"/><stop offset="1" stop-color="#122d3a"/>
+    </linearGradient>
+    <linearGradient id="front" x2="0" y2="1">
+      <stop stop-color="#95e1ce"/><stop offset="1" stop-color="#4ba898"/>
+    </linearGradient>
+  </defs>
+  <rect x="101" y="106" width="822" height="822" rx="188" fill="#142833" opacity=".16"/>
+  <rect x="101" y="96" width="822" height="822" rx="188" fill="url(#box)"/>
+  <rect x="198" y="197" width="628" height="607" rx="90" fill="#0d212c"/>
+  <rect x="216" y="215" width="592" height="247" rx="73" fill="url(#front)"/>
+  <rect x="413" y="281" width="198" height="47" rx="23.5" fill="#173844"/>
+  <rect x="286" y="503" width="452" height="169" rx="30" fill="#efb760"/>
+  <rect x="257" y="542" width="510" height="169" rx="30" fill="#fffae7"/>
+  <path d="M216 629Q216 594 251 594H341Q371 594 389 617L411 644Q424 660 452 660H572Q600 660 613 644L635 617Q653 594 683 594H773Q808 594 808 629V713Q808 786 735 786H289Q216 786 216 713Z" fill="url(#front)"/>
+</svg>
