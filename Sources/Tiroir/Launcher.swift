@@ -131,12 +131,33 @@ final class MenuBar: NSObject {
                     title: running ? "Caféine active" : tool.menuTitle)
         }
         let showCup = active && !icons.contains(.caffeine)
-        setIcon(button, symbol: showCup ? "cup.and.saucer.fill" : "tray.2",
+        setIcon(button, symbol: showCup ? "cup.and.saucer.fill" : nil,
                 title: active ? "Tiroir, Caféine active" : "Tiroir")
     }
 
-    private func setIcon(_ button: NSButton?, symbol: String, title: String) {
-        button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+    private static let drawers: NSImage = {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.setFillColor(NSColor.black.cgColor)
+            for y: CGFloat in [1, 10] {
+                let front = CGRect(x: 1, y: y, width: 16, height: 7)
+                context.addPath(CGPath(roundedRect: front, cornerWidth: 1.6, cornerHeight: 1.6, transform: nil))
+                context.fillPath()
+                context.saveGState()
+                context.setBlendMode(.clear)
+                let notch = CGRect(x: 6, y: y + 5, width: 6, height: 4)
+                context.addPath(CGPath(roundedRect: notch, cornerWidth: 1.2, cornerHeight: 1.2, transform: nil))
+                context.fillPath()
+                context.restoreGState()
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
+    private func setIcon(_ button: NSButton?, symbol: String?, title: String) {
+        button?.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: title) } ?? Self.drawers
         button?.toolTip = title
         button?.setAccessibilityLabel(title)
     }
