@@ -168,6 +168,8 @@ private struct MenuSettings: View {
                     ForEach(Tool.utilities, id: \.self) { tool in
                         GridRow {
                             Label(tool.menuTitle, systemImage: tool.icon)
+                                .symbolRenderingMode(.monochrome)
+                                .foregroundStyle(.primary)
                             Toggle("Ajouter \(tool.menuTitle) aux favoris",
                                    isOn: includes(tool, in: $preferences.favorites))
                                 .toggleStyle(.checkbox)

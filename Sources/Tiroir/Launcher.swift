@@ -157,7 +157,10 @@ final class MenuBar: NSObject {
     }()
 
     private func setIcon(_ button: NSButton?, symbol: String?, title: String) {
-        button?.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: title) } ?? Self.drawers
+        let image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: title) } ?? Self.drawers
+        image.isTemplate = true
+        button?.contentTintColor = nil
+        button?.image = image
         button?.toolTip = title
         button?.setAccessibilityLabel(title)
     }
