@@ -9,10 +9,12 @@ private final class Fixture {
     let suite = UUID().uuidString
     lazy var defaults = UserDefaults(suiteName: suite)!
     lazy var history = makeHistory()
+    var now = Date()
     var source = "local.tiroir.test"
 
     func makeHistory() -> ClipboardHistory {
         ClipboardHistory(board: board, directory: directory, defaults: defaults,
+                         now: { [weak self] in self?.now ?? .now },
                          frontmostID: { [weak self] in self?.source })
     }
 
@@ -24,6 +26,7 @@ private final class Fixture {
     }
 
     func copy(_ text: String) async {
+        now.addTimeInterval(1)
         board.clearContents()
         board.setString(text, forType: .string)
         await history.poll()
@@ -49,10 +52,11 @@ struct ClipboardHistoryTests {
         f.history.setRecording(true)
         await f.history.poll()
         #expect(f.history.recent.count == 2)
-        #expect(!FileManager.default.fileExists(atPath: f.directory.path))
+        #expect(f.makeHistory().recent.compactMap(\.text) == ["Première copie", "Seconde copie"])
         f.history.clearRecent()
         await f.history.poll()
         #expect(f.history.recent.isEmpty)
+        #expect(f.makeHistory().recent.isEmpty)
         #expect(f.board.string(forType: .string) == "Pendant la pause")
     }
 
@@ -107,7 +111,7 @@ struct ClipboardHistoryTests {
         #expect(!FileManager.default.fileExists(atPath: f.directory.path))
     }
 
-    @Test func pinsAlonePersistAndCanBeCopiedWithoutDuplicates() async throws {
+    @Test func pinsAndRecentPersistSeparatelyWithoutDuplicates() async throws {
         let f = Fixture()
         defer { f.close() }
         f.history.setRecording(true)
@@ -130,7 +134,7 @@ struct ClipboardHistoryTests {
         #expect(f.history.recent.count == 1)
         f.history.setRecording(false)
         let reopened = f.makeHistory()
-        #expect(reopened.recent.isEmpty)
+        #expect(reopened.recent.compactMap(\.text) == ["Autre texte"])
         #expect(reopened.pins.first?.text == "Bonne journée\nFrançois")
         reopened.unpin(try #require(reopened.pins.first))
         #expect(!FileManager.default.fileExists(atPath: file.path))
@@ -169,7 +173,53 @@ struct ClipboardHistoryTests {
         #expect(f.history.copy(clip))
         #expect(f.board.data(forType: .png) == image.png)
         #expect(try TextRecognition.readText(in: image.png).contains("visite"))
-        #expect(!FileManager.default.fileExists(atPath: f.directory.path))
+        f.history.setRecording(false)
+        let reopened = f.makeHistory()
+        let saved = try #require(reopened.recent.first)
+        guard case .image(let restored) = saved.content else { Issue.record("Image attendue"); return }
+        #expect(restored.png == image.png)
+        f.now.addTimeInterval(86_401)
+        #expect(f.makeHistory().recent.isEmpty)
+    }
+
+    @Test func retentionAppliesPerCopyEvenWhenPausedAndNeverToPins() async throws {
+        let f = Fixture()
+        defer { f.close() }
+        #expect(f.history.retention == .day)
+        f.history.setRecording(true)
+        #expect(f.history.pin("À conserver"))
+        await f.copy("Première copie")
+        f.now.addTimeInterval(7200)
+        await f.copy("Deuxième copie")
+        f.history.setRecording(false)
+        f.history.setRetention(.hour)
+        #expect(f.history.recent.compactMap(\.text) == ["Deuxième copie"])
+        let restored = f.makeHistory()
+        #expect(restored.retention == .hour)
+        #expect(restored.recent.count == 1)
+        f.now.addTimeInterval(3601)
+        restored.purgeExpired()
+        #expect(restored.recent.isEmpty)
+        #expect(f.makeHistory().recent.isEmpty)
+        #expect(restored.pins.first?.text == "À conserver")
+        #expect(f.board.string(forType: .string) == "Deuxième copie")
+    }
+
+    @Test func expirationRemovesFilesWithoutAnotherCopy() async throws {
+        let f = Fixture()
+        defer { f.close() }
+        let folder = f.directory.appending(path: "Recents", directoryHint: .isDirectory)
+        let store = ClipboardStore(directory: folder)
+        let date = Date.now.addingTimeInterval(-CopyRetention.day.seconds + 1)
+        try store.save(Clip(content: .text("Copie temporaire"), copiedAt: date))
+        let history = ClipboardHistory(board: f.board, directory: f.directory, defaults: f.defaults)
+        #expect(!history.recording)
+        #expect(history.recent.count == 1)
+        for _ in 0..<50 where !history.recent.isEmpty {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(history.recent.isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
 
     private func render(_ value: String) throws -> Data {

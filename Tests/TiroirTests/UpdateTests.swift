@@ -4,6 +4,32 @@ import Testing
 @testable import Tiroir
 
 struct UpdateTests {
+    @MainActor @Test func dailyChecksSurviveRelaunch() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let now = Date()
+        let first = AppUpdater(defaults: defaults)
+        #expect(first.shouldCheck(at: now))
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let manifest = try Data(contentsOf: root.appending(path: "Updates/manifest.json"))
+        defaults.set(manifest, forKey: "updates.manifest")
+        defaults.set(now, forKey: "updates.checked")
+        let restarted = AppUpdater(defaults: defaults)
+        #expect(!restarted.shouldCheck(at: now.addingTimeInterval(86399)))
+        #expect(restarted.shouldCheck(at: now.addingTimeInterval(86400)))
+        #expect(restarted.shouldCheck(at: now.addingTimeInterval(-3600)))
+        restarted.automatic = false
+        let disabled = AppUpdater(defaults: defaults)
+        #expect(!disabled.shouldCheck(at: now.addingTimeInterval(172800)))
+        disabled.automatic = true
+        defaults.set(Data([0]), forKey: "updates.manifest")
+        let invalid = AppUpdater(defaults: defaults)
+        #expect(invalid.availableVersion == nil)
+        #expect(invalid.shouldCheck(at: now))
+    }
+
     @Test func signedRelease() throws {
         let key = Curve25519.Signing.PrivateKey()
         let bytes = Data("Tiroir".utf8)

@@ -127,7 +127,7 @@ struct Panel: View {
 
     @ViewBuilder private var toolContent: some View {
         switch app.tool {
-        case .notes: NotesView(notebook: app.notebook) { title in
+        case .notes: NotesView(notebook: app.notebook, visible: app.visible) { title in
             noteReminderTitle = title
             app.tool = .reminders
         }

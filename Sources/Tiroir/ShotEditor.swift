@@ -44,6 +44,7 @@ final class ShotEditor: NSObject, ObservableObject, NSWindowDelegate {
     private let pins: ShotPins
     private var window: EditorWindow?
     weak var canvas: ShotCanvas?
+    weak var noticePanel: CaptureNotice?
     var onClose: ((ShotEditor) -> Void)?
     var onChange: (() -> Void)?
     var toPocket: ((Data) throws -> Void)?
@@ -116,6 +117,8 @@ final class ShotEditor: NSObject, ObservableObject, NSWindowDelegate {
         window?.orderOut(nil)
         return true
     }
+
+    func restoreAfterCapture() { window?.orderFront(nil) }
 
     func close() { window?.performClose(nil) }
 
@@ -332,7 +335,8 @@ final class ShotEditor: NSObject, ObservableObject, NSWindowDelegate {
             guard expected == revision, isOpen else { return }
             guard let text, !text.isEmpty else { report("Aucun texte détecté."); return }
             board.clearContents()
-            report(board.setString(text, forType: .string) ? "Texte copié." : "Copie impossible.")
+            guard board.setString(text, forType: .string) else { report("Copie impossible."); return }
+            noticePanel?.show("Texte copié", text: text)
         }
     }
 }

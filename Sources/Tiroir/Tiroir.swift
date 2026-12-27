@@ -20,6 +20,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     let preferences: MenuPreferences
     let shortcuts: GlobalShortcuts
     private lazy var menuBar = MenuBar(app: self)
+    private let updater: AppUpdater
     private var settings: SettingsWindow?
     private let sampler: NSColorSampler
     private var usingScreen = false
@@ -53,6 +54,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
 
     init(notebook: Notebook, clipboard: ClipboardHistory? = nil, defaults: UserDefaults = .standard,
          sampler: NSColorSampler = NSColorSampler(), pocket: Pocket? = nil) {
+        updater = AppUpdater(defaults: defaults)
         self.pocket = pocket ?? Pocket()
         imageSettings = ImageSettings(
             format: defaults.string(forKey: "images.format").flatMap(ImageFormat.init(rawValue:)) ?? .webp,
@@ -70,6 +72,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setUpMenus()
+        updater.start()
         captures.toPocket = { [weak self] png in
             guard let self else { return }
             self.pocket.add([try self.pocket.makeImage(png)])
@@ -102,7 +105,6 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         switch action {
         case .open(let target): openTool(target, at: menuBar.button, toggle: true)
         case .capture(let mode):
-            tool = .capture
             capture(mode)
         case .sample:
             sample { color in
@@ -114,18 +116,40 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     @objc func showSettings() {
         guard canLaunch else { return }
         if visible && !pinned { hide() }
-        if settings == nil { settings = SettingsWindow(preferences: preferences, shortcuts: shortcuts) }
+        if settings == nil { settings = SettingsWindow(updater: updater, preferences: preferences, shortcuts: shortcuts, notebook: notebook, clipboard: clipboard) }
         settings?.present()
     }
 
     func openTool(_ target: Tool, at anchor: NSView?, toggle: Bool = false) {
         guard canLaunch else { return }
+        if target == .capture {
+            hide()
+            let menu = NSMenu(title: target.menuTitle)
+            for mode in CaptureMode.allCases {
+                let item = menu.addItem(withTitle: LaunchAction.capture(mode).title,
+                                        action: #selector(selectCapture(_:)), keyEquivalent: "")
+                item.image = NSImage(systemSymbolName: mode.symbol, accessibilityDescription: nil)
+                item.target = self
+                item.representedObject = mode.rawValue
+            }
+            if let anchor, MenuBar.onScreen(anchor) {
+                menu.popUp(positioning: nil, at: NSPoint(x: 0, y: anchor.bounds.minY), in: anchor)
+            } else {
+                menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+            }
+            return
+        }
         if toggle && visible && target == tool {
             hide()
             return
         }
         tool = target
         show(relativeTo: anchor)
+    }
+
+    @objc private func selectCapture(_ sender: NSMenuItem) {
+        guard let value = sender.representedObject as? String, let mode = CaptureMode(rawValue: value) else { return }
+        capture(mode)
     }
 
     fileprivate func closePanel() { if visible { hide() } }
@@ -227,6 +251,12 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
                   self.panelWindow?.isKeyWindow != true, self.panelWindow?.attachedSheet == nil else { return }
             self.hide()
         }
+    }
+
+    var readyForAutomaticUpdate: Bool {
+        !visible && !dragging && !caffeine.active && !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeKey })
+            && pocket.items.isEmpty && shelf.items.isEmpty && images.items.isEmpty && pdf.items.isEmpty
+            && captures.last == nil && notebook.appleNotes.status != .running && readyForUpdate
     }
 
     var readyForUpdate: Bool {
@@ -346,20 +376,29 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     }
 
     func capture(_ mode: CaptureMode) {
-        guard !usingScreen else { return }
+        guard canLaunch, !captures.reading else { return }
         usingScreen = true
-        let previous = captures.last?.id
+        captures.notice.dismiss()
         captures.suspendEditors()
         hide()
         Task {
             try? await Task.sleep(for: .milliseconds(180))
-            await captures.take(mode)
+            let result = await captures.take(mode)
             usingScreen = false
             captures.restoreEditors()
-            if mode != .text, let shot = captures.last, shot.id != previous, captures.edit() {
-                if let notice = captures.message { captures.currentEditor?.report(notice) }
-            } else {
-                show()
+            switch result {
+            case .image:
+                if captures.edit() {
+                    if let notice = captures.message { captures.currentEditor?.report(notice) }
+                } else {
+                    captures.notice.show(captures.message ?? "Impossible d’ouvrir l’éditeur.")
+                }
+            case .copied(let text):
+                captures.notice.show("Texte copié", text: text)
+            case .failed:
+                captures.notice.show(captures.message ?? "Capture impossible.")
+            case .cancelled:
+                break
             }
         }
     }

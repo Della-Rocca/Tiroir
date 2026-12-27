@@ -11,6 +11,7 @@ final class Notebook: ObservableObject {
         fileprivate(set) var pending = false
         fileprivate(set) var failed = false
         fileprivate var stored: Bool
+        var isStored: Bool { stored }
 
         fileprivate init(file: URL, stored: Bool) {
             self.file = file
@@ -21,11 +22,20 @@ final class Notebook: ObservableObject {
     @Published private(set) var pages: [Page] = []
     @Published private(set) var loadFailed = false
     private let directory: URL
+    private let appleNotesClient: any AppleNotesClient
+    private let appleNotesDefaults: UserDefaults?
+    lazy var appleNotes = AppleNotesSync(notebook: self, directory: directory, client: appleNotesClient, defaults: appleNotesDefaults)
     private var saveTask: Task<Void, Never>?
     private var lastTimestamp = 0
 
-    init(directory: URL = URL.applicationSupportDirectory.appending(path: "Tiroir/Notes")) {
+    convenience init() {
+        self.init(directory: URL.applicationSupportDirectory.appending(path: "Tiroir/Notes"), appleNotesDefaults: .standard)
+    }
+
+    init(directory: URL, appleNotesClient: any AppleNotesClient = ScriptAppleNotesClient(), appleNotesDefaults: UserDefaults? = nil) {
         self.directory = directory
+        self.appleNotesClient = appleNotesClient
+        self.appleNotesDefaults = appleNotesDefaults
         load()
     }
 
@@ -114,7 +124,10 @@ final class Notebook: ObservableObject {
     }) throws {
         guard !loadFailed, let index = pages.firstIndex(where: { $0.id == id }) else { return }
         if pages[index].pending { try save(at: index, keepEmpty: false) }
-        if pages[index].stored { try moveToTrash(pages[index].file) }
+        if pages[index].stored {
+            try appleNotes.hideFromNotebook(id)
+            try moveToTrash(pages[index].file)
+        }
         if pages.count == 1 {
             pages[0] = newPage()
         } else {
@@ -126,10 +139,45 @@ final class Notebook: ObservableObject {
     func flush() -> Bool {
         saveTask?.cancel()
         saveTask = nil
-        for index in pages.indices where pages[index].pending {
+        let pending = pages.indices.filter { pages[$0].pending }
+        for index in pending {
             try? save(at: index, keepEmpty: false)
         }
+        if pending.contains(where: { !pages[$0].pending }) {
+            appleNotes.synchronize(after: .seconds(2))
+        }
         return !pages.contains(where: \.pending)
+    }
+
+    func addAppleNotesText(_ text: String, identity: String, excluding excluded: Page.ID? = nil) throws -> Page {
+        let digest = AppleNotesContent.digest(identity)
+        let file = directory.appending(path: "Note iCloud \(digest).txt")
+        if let page = pages.first(where: { $0.file == file }) {
+            guard page.id != excluded, !page.unreadable, !page.pending, page.text == text else {
+                throw AppleNotesError.localNotesUnavailable
+            }
+            return page
+        }
+        var page = Page(file: file, stored: true)
+        page.text = text
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: file, options: .withoutOverwriting)
+        if pages.count == 1, !pages[0].stored, !pages[0].pending {
+            pages[0] = page
+        } else {
+            pages.append(page)
+        }
+        return page
+    }
+
+    func applyAppleNotesText(_ text: String, replacing page: Page) throws {
+        guard text != page.text else { return }
+        guard let index = pages.firstIndex(where: { $0.id == page.id }), !pages[index].pending,
+              pages[index].text == page.text, try String(contentsOf: page.file, encoding: .utf8) == page.text else {
+            throw AppleNotesError.localNotesUnavailable
+        }
+        try text.write(to: page.file, atomically: true, encoding: .utf8)
+        pages[index].text = text
     }
 
     private func save(at index: Int, keepEmpty: Bool = true) throws {
@@ -153,6 +201,7 @@ final class Notebook: ObservableObject {
 
 struct NotesView: View {
     @ObservedObject var notebook: Notebook
+    var visible = true
     let createReminder: (String) -> Void
     @AppStorage("notes.selectedFile") private var selectedID = ""
     @AppStorage("notes.selected") private var legacySelection = 0
@@ -200,9 +249,21 @@ struct NotesView: View {
             }
         }
         .onDisappear { notebook.flush() }
+        .task(id: visible) {
+            guard visible else { return }
+            notebook.appleNotes.synchronize()
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(45)) } catch { return }
+                notebook.appleNotes.synchronize()
+            }
+        }
         .alert("Mettre la note à la corbeille ?", isPresented: $confirmingTrash, presenting: current) { page in
             Button("Annuler", role: .cancel) {}
             Button("Mettre à la corbeille", role: .destructive) { trash(page) }
+        } message: { page in
+            if notebook.appleNotes.hasLinkedNote(page.id) {
+                Text("Cette action retire la note de ce Mac. Sa copie dans Notes iCloud est conservée.")
+            }
         }
         .task(id: copied) {
             guard copied else { return }

@@ -76,7 +76,7 @@ struct ClipboardView: View {
             } else {
                 Toggle("Historique des copies", isOn: Binding(get: { history.recording }, set: history.setRecording))
                     .toggleStyle(.switch)
-                    .help("Conserver les prochaines copies en mémoire tant que Tiroir est ouvert")
+                    .help("Conserver les prochaines copies sur ce Mac pendant \(history.retention.title)")
                 Spacer()
                 Button("Épingler un texte", systemImage: "plus") {
                     history.error = nil
@@ -100,7 +100,7 @@ struct ClipboardView: View {
                         title: history.recording ? "En attente d’une copie" : "Historique désactivé",
                         detail: history.recording
                             ? "Copiez du texte ou une image. Cliquez ensuite sur sa ligne pour le réutiliser."
-                            : "Activez l’historique pour garder vos copies jusqu’à la fermeture de Tiroir. Seuls les textes épinglés sont enregistrés sur le Mac.")
+                            : "Activez l’historique pour garder les textes et images copiés sur ce Mac pendant \(history.retention.title).")
     }
 
     private var entries: some View {
@@ -119,7 +119,7 @@ struct ClipboardView: View {
             } else {
                 List {
                     section("Épinglés", clips: pins, pinned: true)
-                    section("Récents", clips: recent, pinned: false)
+                    section("Récents (\(history.retention.title))", clips: recent, pinned: false)
                 }
                 .toolList()
             }

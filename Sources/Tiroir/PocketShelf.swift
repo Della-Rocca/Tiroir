@@ -14,6 +14,7 @@ final class PocketShelf {
     private var lastChange = 0
     private var dragging = false
     private var targeted = false
+    private var manuallyPlaced = false
     private var dismissal: Task<Void, Never>?
     private(set) var items: [URL] = []
 
@@ -37,7 +38,7 @@ final class PocketShelf {
     }
 
     private func watchDrag() {
-        guard timer == nil, items.isEmpty, !prefersPanel() else { return }
+        guard timer == nil, items.isEmpty || panel?.isVisible != true, !prefersPanel() else { return }
         // Le Finder peut prendre en charge les événements après le début du glisser.
         let timer = Timer(timeInterval: 0.08, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
@@ -59,13 +60,13 @@ final class PocketShelf {
             dragging = types.contains(.fileURL) && FileDrop.canAccept(board, for: .pocket)
             if !dragging { closeIfEmpty(); return }
         }
-        guard dragging, !targeted, items.isEmpty, let screen = currentScreen else { return }
+        guard dragging, !targeted, let screen = currentScreen else { return }
         // Un dépôt explicite sur une icône reste possible.
         if prefersPanel() {
             closeIfEmpty()
             return
         }
-        if panel?.isVisible != true || panel?.screen != screen { present(on: screen) }
+        if panel?.isVisible != true || (items.isEmpty && panel?.screen != screen) { present(on: screen) }
     }
 
     private func finishTracking() {
@@ -134,6 +135,14 @@ final class PocketShelf {
         refresh()
     }
 
+    func close() {
+        dismissal?.cancel()
+        targeted = false
+        finishTracking()
+        dropButton = nil
+        panel?.orderOut(nil)
+    }
+
     private func closeIfEmpty() {
         if items.isEmpty {
             dropButton = nil
@@ -146,20 +155,15 @@ final class PocketShelf {
     }
 
     private var view: PocketShelfView {
-        PocketShelfView(pocket: pocket, items: items, targeted: targeted, fold: { [weak self] in self?.fold() },
-                        remove: { [weak self] in self?.remove($0) })
+        PocketShelfView(pocket: pocket, items: items, targeted: targeted,
+                        fold: { [weak self] in self?.fold() },
+                        remove: { [weak self] in self?.remove($0) },
+                        close: { [weak self] in self?.close() },
+                        move: { [weak self] in self?.manuallyPlaced = true })
     }
 
     private func refresh() {
-        guard let panel, let host else { return }
-        host.rootView = view
-        let height = PocketShelfView.height(for: items.count)
-        if panel.frame.height != height {
-            var frame = panel.frame
-            frame.origin.y = frame.maxY - height
-            frame.size.height = height
-            panel.setFrame(frame, display: true)
-        }
+        host?.rootView = view
     }
 
     static func topLeft(in bounds: NSRect, button: NSRect?, width: CGFloat) -> NSPoint {
@@ -172,13 +176,16 @@ final class PocketShelf {
     private func present(on screen: NSScreen?) {
         guard let screen else { return }
         if panel == nil {
-            let frame = NSRect(x: 0, y: 0, width: 360, height: PocketShelfView.headerHeight)
+            let frame = NSRect(origin: .zero, size: PocketShelfView.size)
             let panel = NSPanel(contentRect: frame,
-                                styleMask: [.titled, .nonactivatingPanel, .fullSizeContentView],
+                                styleMask: [.borderless, .nonactivatingPanel],
                                 backing: .buffered, defer: false)
-            panel.titleVisibility = .hidden
-            panel.titlebarAppearsTransparent = true
-            panel.isMovable = false
+            panel.title = "Volet de dépôt"
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.hasShadow = true
+            panel.isMovable = true
+            panel.isMovableByWindowBackground = false
             panel.canHide = false
             panel.hidesOnDeactivate = false
             panel.isReleasedWhenClosed = false
@@ -198,11 +205,14 @@ final class PocketShelf {
         }
         refresh()
         guard let panel else { return }
-        let button = [dropButton, anchor?(screen)].compactMap { $0 }.first {
-            $0.window?.isVisible == true && $0.window?.frame.intersects(screen.frame) == true
+        if !manuallyPlaced || panel.screen != screen {
+            manuallyPlaced = false
+            let button = [dropButton, anchor?(screen)].compactMap { $0 }.first {
+                $0.window?.isVisible == true && $0.window?.frame.intersects(screen.frame) == true
+            }
+            let rect = button.flatMap { $0.window?.convertToScreen($0.convert($0.bounds, to: nil)) }
+            panel.setFrameTopLeftPoint(Self.topLeft(in: screen.visibleFrame, button: rect, width: panel.frame.width))
         }
-        let rect = button.flatMap { $0.window?.convertToScreen($0.convert($0.bounds, to: nil)) }
-        panel.setFrameTopLeftPoint(Self.topLeft(in: screen.visibleFrame, button: rect, width: panel.frame.width))
         panel.orderFrontRegardless()
     }
 }

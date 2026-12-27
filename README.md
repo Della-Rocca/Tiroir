@@ -11,7 +11,7 @@ L’épingle **Garder ouvert** maintient le panneau à l’écran quand vous pas
 Ouvrez **Réglages…** en bas de la barre latérale. Dans **Barre des menus**, chaque outil a deux réglages indépendants.
 
 - **Favori** déplace l’outil en tête de la barre latérale. Les autres outils restent regroupés sous **Quotidien** et **Création**.
-- **Icône séparée** ajoute l’outil dans la barre du haut. Un clic ouvre ou ferme son panneau. Un clic droit affiche le tableau de bord.
+- **Icône séparée** ajoute l’outil dans la barre du haut. Un clic ouvre ou ferme son panneau. Pour Capture, un clic affiche directement les modes de capture dans un menu. Un clic droit affiche le tableau de bord.
 
 **Réinitialiser** rétablit l’ordre initial et retire les icônes séparées. Vos raccourcis restent en place.
 
@@ -25,7 +25,7 @@ Dans **Réglages… > Raccourcis**, cliquez sur **Ajouter…** et tapez une comb
 
 Les raccourcis fonctionnent aussi depuis les autres apps. Au départ, aucun n’est actif. **Suggestions…** propose six combinaisons pour ouvrir le tableau de bord, les notes et le presse-papiers, capturer une zone, copier le texte à l’écran ou prélever une couleur. Validez avec **Ajouter**. Les raccourcis déjà attribués sont conservés.
 
-Les commandes de **Captures d’écran** lancent la sélection ou la capture directement. **Prélever une couleur** ouvre la pipette puis applique la couleur au texte dans **Couleurs**. Sous **Ouvrir un outil**, chaque raccourci ouvre ou referme le panneau de l’outil choisi.
+Les commandes de **Captures d’écran** lancent la sélection ou la capture directement. **Prélever une couleur** ouvre la pipette puis applique la couleur au texte dans **Couleurs**. Sous **Ouvrir un outil**, le raccourci de Capture affiche les modes disponibles. Les autres raccourcis ouvrent ou referment le panneau de l’outil choisi.
 
 ## Tableau de bord
 
@@ -47,11 +47,19 @@ Le bas du panneau indique la charge du processeur, la mémoire utilisée et l’
 
 Les raccourcis du panneau restent fixes, même avec des favoris. **⌘5** revient à l’accueil. Survolez un outil pour connaître son raccourci.
 
+## Retrouver les notes sur les appareils Apple
+
+Dans **Réglages… > Outils > Notes**, activez **Synchroniser avec Notes iCloud**, puis autorisez Tiroir à contrôler Notes. Le dossier **Tiroir** se trouve dans la section iCloud de Notes. Activez [Notes iCloud sur vos appareils](https://support.apple.com/fr-fr/guide/icloud/-mm8685520792/icloud) avec le même compte Apple.
+
+À l’activation, Tiroir copie les notes locales non vides et importe le texte des notes accessibles de ce dossier. La synchronisation reprend à l’ouverture de Notes dans Tiroir, après une modification locale et toutes les 45 secondes pendant la consultation. Utilisez **Synchroniser maintenant** pour la relancer.
+
+Tiroir garde les pièces jointes dans Notes. Si une note existe déjà dans Notes ou si les deux versions ont changé, modifier sa copie locale peut créer une seconde note pour préserver l’original. Les suppressions restent propres à chaque app. Désactiver la synchronisation conserve les copies des deux côtés.
+
 ## Passer des fichiers d’une app à l’autre
 
 Commencez à faire glisser un fichier ou un dossier depuis le Finder. Le volet apparaît sous l’icône de Tiroir. Si vous survolez l’icône séparée de Poche, le volet se place sous celle-ci. Relâchez les éléments dans ce volet pour les y laisser. Si vous les déposez ailleurs, le volet vide disparaît. Vous pouvez aussi déposer un fichier, une image ou un lien sur l’icône de Tiroir ou sur celle de Poche.
 
-Le volet reste ouvert quand vous changez d’app. Ajoutez d’autres fichiers, faites glisser une ligne vers une autre app ou utilisez **Glisser tout le lot**. La croix retire un élément du volet. Cliquez sur la flèche qui entre dans le bac pour ranger les éléments restants dans Poche et fermer le volet. Les originaux restent en place. Les dépôts effectués directement dans le panneau d’accueil ou dans Poche rejoignent immédiatement Poche.
+Déplacez le volet avec la poignée du haut. Faites glisser la pile vers une autre app pour y déposer tout le lot, ou glissez une seule ligne de la liste. La croix d’une ligne retire cet élément. La croix du haut masque le volet et conserve son contenu pour le prochain glisser depuis le Finder. **Vers Poche** range le lot dans Poche et ferme le volet. Les originaux restent en place. Les dépôts effectués directement dans le panneau d’accueil ou dans Poche rejoignent immédiatement Poche.
 
 Pour afficher l’icône de Poche, activez **Icône séparée** dans **Réglages… > Barre des menus**. Vous pouvez aussi utiliser **Choisir des fichiers…** dans **Poche**.
 
@@ -89,7 +97,9 @@ Recherchez un texte ou repérez une image grâce à sa vignette. Cliquez sur la 
 
 Cliquez sur l’épingle d’un texte ou sur **Épingler un texte** pour en saisir un directement, même si l’historique est désactivé. Tiroir enregistre jusqu’à 100 textes épinglés en clair dans `~/Library/Application Support/Tiroir/Copies/Epingles.json`. Cliquez de nouveau sur l’épingle pour retirer le texte du fichier. Si l’historique est actif, le texte rejoint les copies récentes.
 
-Les copies récentes restent en mémoire jusqu’à la fermeture de l’app, dans la limite de 40 éléments et de 48 Mio. Tiroir accepte les textes de 64 Kio maximum et les images PNG, TIFF ou JPEG de 16 Mio et 32 millions de pixels maximum. Les images sont recopiées en PNG.
+Dans **Réglages… > Outils > Presse-papiers**, choisissez une durée de 1, 3, 6 ou 12 heures, ou de 1, 2 ou 3 jours. Chaque copie récente expire après 24 heures par défaut, même si l’historique est en pause. Si Tiroir est fermé à cette échéance, il supprime les éléments expirés au lancement suivant. Réduire la durée retire immédiatement les copies trop anciennes.
+
+Tiroir garde au maximum 40 copies récentes et 48 Mio. Il accepte les textes jusqu’à 64 Kio et les images PNG, TIFF, JPEG, GIF, BMP ou WebP jusqu’à 16 Mio et 32 millions de pixels. Les images sont enregistrées en PNG fixe. Copiez le contenu de l’image dans une app ou un navigateur. Les fichiers copiés dans le Finder et leurs aperçus sont ignorés.
 
 ### Copies sensibles
 
@@ -110,7 +120,7 @@ Après une capture de zone, de fenêtre, d’écran ou de page défilante, l’�
 
 ## Copier du texte à l’écran
 
-Cliquez sur **Texte (OCR)** et tracez un rectangle autour du texte. Tiroir copie et affiche le texte reconnu sans garder l’image de la sélection. Fermez le texte pour retrouver la capture précédente. Si aucun texte n’est détecté, le presse-papiers reste intact.
+Cliquez sur **Texte (OCR)** et tracez un rectangle autour du texte. Tiroir copie le texte complet et en affiche un extrait pendant trois secondes sous la barre des menus de l’écran utilisé. Le panneau reste fermé. L’image de la sélection est supprimée et la capture précédente reste disponible. Si aucun texte n’est détecté, le presse-papiers reste intact.
 
 Pour lire une capture déjà réalisée, utilisez **OCR** dans le panneau ou **Copier le texte (OCR)** dans le menu **…** de l’éditeur. La reconnaissance tient compte du recadrage et des annotations. La reconnaissance du français et de l’anglais s’effectue sur le Mac.
 
@@ -128,7 +138,7 @@ Les grandes zones uniformes, les motifs répétitifs et les animations peuvent e
 Dans le Finder, utilisez **⇧⌘G** pour ouvrir les dossiers suivants.
 
 - Les notes sont des fichiers texte dans `~/Library/Application Support/Tiroir/Notes/`.
-- Les textes épinglés sont conservés en clair dans `~/Library/Application Support/Tiroir/Copies/Epingles.json`. Le fichier est créé au premier épinglage. Le reste de l’historique est en mémoire.
+- Les textes épinglés sont conservés en clair dans `~/Library/Application Support/Tiroir/Copies/Epingles.json`. Le fichier est créé au premier épinglage. Les copies récentes sont enregistrées localement en clair dans le sous-dossier `Recents` de `Copies`, exclu des sauvegardes système.
 - macOS gère les préférences dans `~/Library/Preferences/local.tiroir.macos.plist`. Elles comprennent les raccourcis, les favoris, les icônes, les couleurs, la palette et les sélections.
 - Les rappels sont enregistrés dans la liste choisie dans Rappels. La synchronisation dépend du compte associé à cette liste.
 - Les références du volet et de Poche restent en mémoire jusqu’à la fermeture de Tiroir. Les images déposées sans fichier sont créées dans un sous-dossier `Tiroir-…` du dossier temporaire du Mac. Le Terminal affiche son emplacement avec `echo "$TMPDIR"`.
@@ -138,9 +148,11 @@ Dans le Finder, utilisez **⇧⌘G** pour ouvrir les dossiers suivants.
 
 [Télécharger Tiroir pour Mac Apple Silicon](https://raw.githubusercontent.com/Della-Rocca/Tiroir/stable/Updates/Tiroir.zip) (macOS 14 ou version ultérieure). Décompressez l’archive et placez Tiroir dans Applications. La distribution actuelle utilise une signature locale et ne bénéficie pas de la notarisation Apple. macOS peut bloquer le premier lancement ou redemander les autorisations après une mise à jour.
 
-Dans **Réglages de Tiroir → Mises à jour**, cliquez sur **Rechercher les mises à jour**. Si une nouvelle version est disponible, cliquez sur **Mettre à jour**. Sauvegardez vos captures et copies temporaires avant de confirmer le redémarrage.
+Par défaut, Tiroir vérifie la version publiée sur GitHub au premier lancement, puis toutes les 24 heures quand l’application est ouverte. Si le Mac était en veille ou Tiroir fermé, la vérification reprend au réveil ou au prochain lancement. En cas d’échec, Tiroir réessaie après une heure.
 
-La recherche se fait à la demande sur GitHub, sans compte. Tiroir vérifie la signature Ed25519 du manifeste puis l’empreinte SHA-256 de l’archive avant de la décompresser. Seul un numéro de build supérieur est accepté.
+Tiroir installe la nouvelle version et redémarre automatiquement quand les outils sont libres. Si une capture reste en mémoire, l’installation attend le prochain lancement. Vous pouvez désactiver **Mises à jour automatiques** dans **Réglages de Tiroir → Mises à jour** ou cliquer sur **Rechercher les mises à jour** pour lancer une vérification manuelle. Avant de confirmer une installation manuelle, enregistrez vos captures et videz Poche.
+
+La recherche se fait sans compte GitHub. Tiroir vérifie la signature Ed25519 du manifeste puis l’empreinte SHA-256 de l’archive avant de la décompresser. Seul un numéro de build supérieur est accepté.
 
 ### Publier une version
 

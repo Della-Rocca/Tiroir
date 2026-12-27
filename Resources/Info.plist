@@ -15,13 +15,15 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.17.1</string>
+	<string>0.17.2</string>
 	<key>CFBundleVersion</key>
 	<string>17</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Tiroir accède au dossier Tiroir dans Notes pour synchroniser vos notes via iCloud.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>Tiroir utilise vos listes pour afficher, ajouter et cocher des rappels depuis la barre des menus.</string>
 </dict>

@@ -14,8 +14,8 @@ import Testing
     defer { board.releaseGlobally() }
     let captures = Captures(pasteboard: board)
     let selection = try captureWithText(height: 180, lines: [(60, "Note de terrain 2026")])
-    await captures.recognizeSelection(selection)
-    let directText = try #require(captures.directText)
+    let result = await captures.recognizeSelection(selection)
+    let directText = try #require(result)
     #expect(directText.contains("terrain"))
     #expect(board.string(forType: .string) == directText)
     #expect(board.data(forType: .png) == nil)
@@ -27,15 +27,10 @@ import Testing
     captures.present(shot)
     await captures.copyText()
     let previousText = try #require(captures.text)
-    await captures.recognizeSelection(selection)
-    #expect(captures.directText == directText)
+    let second = await captures.recognizeSelection(selection)
+    #expect(second == directText)
     #expect(captures.last?.id == shot.id)
     #expect(captures.last?.png == image)
-    #expect(captures.text == previousText)
-    #expect(captures.showingText)
-    captures.dismissSelectionText()
-    #expect(captures.directText == nil)
-    #expect(captures.last?.id == shot.id)
     #expect(captures.text == previousText)
     #expect(captures.showingText)
 }
@@ -50,9 +45,8 @@ import Testing
     let shot = try Captures.Shot(png: blank)
     captures.present(shot)
 
-    await captures.recognizeSelection(blank)
-
-    #expect(captures.directText == nil)
+    let result = await captures.recognizeSelection(blank)
+    #expect(result == nil)
     #expect(captures.last?.id == shot.id)
     #expect(captures.message == "Aucun texte détecté.")
     #expect(board.string(forType: .string) == "Texte précédent")
@@ -113,4 +107,15 @@ private func captureWithText(height: Int, lines: [(top: Int, text: String)]) thr
         (text as NSString).draw(at: NSPoint(x: 60, y: height - top - 75), withAttributes: attributes)
     }
     return try #require(bitmap.representation(using: .png, properties: [:]))
+}
+
+@Test @MainActor func noticeIsBelowNotchOrMenuBarOnSelectedScreen() {
+    let screen = CGRect(x: -1440, y: 120, width: 1440, height: 900)
+    let size = CGSize(width: 330, height: 76)
+    for (bar, notch) in [(0, 38), (24, 0), (40, 38)] {
+        let visible = CGRect(x: -1440, y: 120, width: 1440, height: 900 - bar)
+        let point = CaptureNotice.origin(size: size, frame: screen, visible: visible, safeTop: CGFloat(notch))
+        #expect(point.x == -885)
+        #expect(point.y + size.height == screen.maxY - CGFloat(max(bar, notch)) - 8)
+    }
 }

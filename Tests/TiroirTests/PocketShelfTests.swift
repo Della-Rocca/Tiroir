@@ -43,6 +43,20 @@ struct PocketShelfTests {
         shelf.fold()
         #expect(pocket.items.isEmpty)
     }
+
+    @Test func closingPreservesTheBatchForTheNextDrop() {
+        let pocket = Pocket()
+        let shelf = PocketShelf(pocket: pocket)
+        let first = URL(filePath: "/tmp/Plan")
+        let next = URL(filePath: "/tmp/Inventaire")
+        shelf.stage([first])
+        shelf.close()
+        #expect(shelf.items == [first])
+        #expect(pocket.items.isEmpty)
+        shelf.stage([next])
+        shelf.fold()
+        #expect(pocket.items == [first, next])
+    }
 }
 
 extension PocketShelfTests {
@@ -50,12 +64,12 @@ extension PocketShelfTests {
         let bounds = NSRect(x: -1440, y: 120, width: 1440, height: 820)
         func position(_ x: CGFloat?) -> NSPoint {
             let frame = x.map { NSRect(x: $0, y: 938, width: 32, height: 30) }
-            return PocketShelf.topLeft(in: bounds, button: frame, width: 360)
+            return PocketShelf.topLeft(in: bounds, button: frame, width: PocketShelfView.size.width)
         }
-        #expect(position(-600) == NSPoint(x: -764, y: 932))
+        #expect(position(-600) == NSPoint(x: -692, y: 932))
         #expect(position(-1440).x == -1432)
-        #expect(position(-34).x == -368)
-        #expect(position(nil) == NSPoint(x: -368, y: 934))
+        #expect(position(-34).x == -224)
+        #expect(position(nil) == NSPoint(x: -224, y: 934))
     }
 
     @Test func copyWritesFinderItemsAndPreservesClipboardIfMissing() throws {

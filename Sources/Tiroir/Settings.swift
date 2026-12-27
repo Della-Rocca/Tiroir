@@ -10,9 +10,14 @@ final class SettingsWindow: NSWindowController, NSToolbarDelegate {
     private static let updates = NSToolbarItem.Identifier("updates")
     private let preferences: MenuPreferences
     private let shortcuts: GlobalShortcuts
-    private let updater = AppUpdater()
+    private let updater: AppUpdater
+    private let notebook: Notebook
+    private let clipboard: ClipboardHistory
 
-    init(preferences: MenuPreferences, shortcuts: GlobalShortcuts) {
+    init(updater: AppUpdater, preferences: MenuPreferences, shortcuts: GlobalShortcuts, notebook: Notebook, clipboard: ClipboardHistory) {
+        self.updater = updater
+        self.clipboard = clipboard
+        self.notebook = notebook
         self.preferences = preferences
         self.shortcuts = shortcuts
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 478),
@@ -73,7 +78,7 @@ final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         case Self.keys:
             window.contentViewController = NSHostingController(rootView: ShortcutSettings(shortcuts: shortcuts))
         case Self.options:
-            window.contentViewController = NSHostingController(rootView: ToolSettings())
+            window.contentViewController = NSHostingController(rootView: ToolSettings(notebook: notebook, clipboard: clipboard))
         case Self.updates:
             window.contentViewController = NSHostingController(rootView: UpdateSettings(updater: updater))
         default:
@@ -93,6 +98,14 @@ private struct UpdateSettings: View {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 10) {
                         LabeledContent("Version installée", value: updater.currentVersion)
+                        Toggle("Mises à jour automatiques", isOn: $updater.automatic)
+                        Text("Tiroir vérifie les mises à jour sur GitHub chaque jour. Il redémarre pour les installer quand vous ne l’utilisez pas.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let date = updater.lastCheck {
+                            LabeledContent("Dernière vérification", value: date.formatted(date: .abbreviated, time: .shortened))
+                        }
                         if let version = updater.availableVersion {
                             LabeledContent("Version disponible", value: version)
                         }
@@ -145,7 +158,7 @@ private struct UpdateSettings: View {
                 updater.install()
             }
         } message: {
-            Text("Tiroir va redémarrer. Le contenu de Poche, les copies non épinglées et les captures non enregistrées seront perdus.")
+            Text("Tiroir va redémarrer. Le contenu de Poche et les captures non enregistrées seront perdus.")
         }
     }
 }
@@ -313,6 +326,8 @@ private struct ShortcutSettings: View {
 }
 
 private struct ToolSettings: View {
+    let notebook: Notebook
+    @ObservedObject var clipboard: ClipboardHistory
     @AppStorage("capture.destination") private var destination = "downloads"
     @AppStorage("images.format") private var format = ImageFormat.webp.rawValue
     @AppStorage("images.quality") private var quality = 0.85
@@ -330,6 +345,15 @@ private struct ToolSettings: View {
                 Text("Dans l’éditeur, ⌘C copie l’image et ⌘S l’enregistre dans ce dossier. La capture de texte (OCR) ne conserve que le texte.")
                     .font(.callout).foregroundStyle(.secondary)
             }
+            Section("Presse-papiers") {
+                Toggle("Historique des copies", isOn: Binding(get: { clipboard.recording }, set: clipboard.setRecording))
+                Picker("Conserver les copies pendant", selection: Binding(get: { clipboard.retention }, set: clipboard.setRetention)) {
+                    ForEach(CopyRetention.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Text("Les textes et images restent sur ce Mac après la fermeture de Tiroir. Réduire la durée supprime aussitôt les copies trop anciennes. Les textes épinglés sont conservés.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            AppleNotesSettings(notebook: notebook)
             Section("Images au prochain lancement") {
                 Picker("Format", selection: $format) {
                     ForEach(ImageFormat.allCases, id: \.self) { Text($0.rawValue).tag($0.rawValue) }

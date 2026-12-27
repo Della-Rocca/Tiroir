@@ -123,27 +123,89 @@ final class AppUpdater: ObservableObject {
     @Published private var release: UpdateRelease?
     var availableVersion: String? { release?.version }
 
-    func check() {
+    private let defaults: UserDefaults
+    private var timer: Timer?
+    private var retryAfter: Date {
+        get { defaults.object(forKey: "updates.retryAfter") as? Date ?? .distantPast }
+        set { defaults.set(newValue, forKey: "updates.retryAfter") }
+    }
+    @Published private(set) var lastCheck: Date?
+    @Published var automatic: Bool {
+        didSet {
+            defaults.set(automatic, forKey: "updates.automatic")
+            if automatic && timer != nil { tick() }
+        }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        automatic = defaults.object(forKey: "updates.automatic") as? Bool ?? true
+        if let data = defaults.data(forKey: "updates.manifest"),
+           let latest = try? UpdateRelease.verify(data) {
+            lastCheck = defaults.object(forKey: "updates.checked") as? Date
+            if latest.build > build { release = latest }
+        }
+    }
+
+    func start() {
+        guard timer == nil, build > 0, Bundle.main.bundleIdentifier == "local.tiroir.macos" else { return }
+        // Le minuteur local reprend aussi après une veille du Mac.
+        timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        tick()
+    }
+
+    func shouldCheck(at now: Date) -> Bool {
+        guard automatic, !busy, now >= retryAfter else { return false }
+        guard let lastCheck else { return true }
+        return now < lastCheck || now.timeIntervalSince(lastCheck) >= 86400
+    }
+
+    private func tick() {
+        guard automatic, !busy, Date() >= retryAfter else { return }
+        if shouldCheck(at: Date()) {
+            check(background: true)
+        } else if release != nil {
+            if (NSApp.delegate as? Tiroir)?.readyForAutomaticUpdate == true {
+                install(background: true)
+            } else {
+                message = "L’installation attend que Tiroir soit libre."
+            }
+        }
+    }
+
+    func check(background: Bool = false) {
         guard !busy else { return }
         busy = true
-        release = nil
         message = "Recherche sur GitHub…"
         Task {
-            defer { busy = false }
             do {
                 let data = try await UpdateStore.download("manifest.json", limit: 16384)
                 let latest = try UpdateRelease.verify(data)
+                defaults.set(data, forKey: "updates.manifest")
+                lastCheck = Date()
+                defaults.set(lastCheck, forKey: "updates.checked")
+                retryAfter = .distantPast
+                release = nil
                 if latest.build > build {
                     release = latest
                     message = "Une nouvelle version est disponible."
                 } else {
                     message = "Tiroir est à jour."
                 }
-            } catch { message = error.localizedDescription }
+            } catch {
+                busy = false
+                retryAfter = Date().addingTimeInterval(3600)
+                message = error.localizedDescription
+                return
+            }
+            busy = false
+            if background { tick() }
         }
     }
 
-    func install() {
+    func install(background: Bool = false) {
         guard !busy, let release, release.build > build else { return }
         let current = Bundle.main.bundleURL
         guard build > 0, current.pathExtension == "app", Bundle.main.bundleIdentifier == "local.tiroir.macos"
@@ -157,13 +219,28 @@ final class AppUpdater: ObservableObject {
                 let next = try await Task.detached(priority: .userInitiated) { [build] in
                     try UpdateStore.stage(data, release: release, installed: build, beside: current)
                 }.value
-                guard let app = NSApp.delegate as? Tiroir, app.readyForUpdate else {
-                    try? FileManager.default.removeItem(at: next.deletingLastPathComponent())
+                var handedOff = false
+                defer {
+                    if !handedOff { try? FileManager.default.removeItem(at: next.deletingLastPathComponent()) }
+                }
+                guard let app = NSApp.delegate as? Tiroir else { throw UpdateError.install }
+                if background && (!automatic || !app.readyForAutomaticUpdate) {
+                    message = "Une nouvelle version est disponible."
+                    return
+                }
+                guard app.readyForUpdate else {
                     throw UpdateError.busy
                 }
+                // Après l’échange, le dossier temporaire peut contenir l’ancienne version.
+                // Si le lancement échoue et que l’ancienne version revient, éviter une boucle.
+                retryAfter = Date().addingTimeInterval(3600)
+                handedOff = true
                 try UpdateStore.replaceAndRelaunch(current, with: next)
                 NSApp.terminate(nil)
-            } catch { message = error.localizedDescription }
+            } catch {
+                retryAfter = Date().addingTimeInterval(3600)
+                message = error.localizedDescription
+            }
         }
     }
 }
