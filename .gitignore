@@ -2,3 +2,6 @@
 .build/
 .swiftpm/
 Tiroir.app/
+*.key
+*.p12
+.env

@@ -6,8 +6,10 @@ import SwiftUI
 final class SettingsWindow: NSWindowController, NSToolbarDelegate {
     private static let tools = NSToolbarItem.Identifier("menu")
     private static let keys = NSToolbarItem.Identifier("shortcuts")
+    private static let updates = NSToolbarItem.Identifier("updates")
     private let preferences: MenuPreferences
     private let shortcuts: GlobalShortcuts
+    private let updater = AppUpdater()
 
     init(preferences: MenuPreferences, shortcuts: GlobalShortcuts) {
         self.preferences = preferences
@@ -34,16 +36,24 @@ final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.tools, Self.keys] }
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.tools, Self.keys, Self.updates] }
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarAllowedItemIdentifiers(toolbar) }
     func toolbarSelectableItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarAllowedItemIdentifiers(toolbar) }
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
                  willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        let label: String
+        let symbol: String
+        switch id {
+        case Self.tools: (label, symbol) = ("Barre des menus", "menubar.rectangle")
+        case Self.keys: (label, symbol) = ("Raccourcis", "keyboard")
+        case Self.updates: (label, symbol) = ("Mises à jour", "arrow.clockwise")
+        default: return nil
+        }
+
         let item = NSToolbarItem(itemIdentifier: id)
-        item.label = id == Self.tools ? "Barre des menus" : "Raccourcis"
-        item.image = NSImage(systemSymbolName: id == Self.tools ? "menubar.rectangle" : "keyboard",
-                             accessibilityDescription: item.label)
+        item.label = label
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
         item.target = self
         item.action = #selector(changePage(_:))
         return item
@@ -55,10 +65,83 @@ final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         guard let window else { return }
         window.makeFirstResponder(nil)
         window.toolbar?.selectedItemIdentifier = id
-        if id == Self.tools {
+        switch id {
+        case Self.tools:
             window.contentViewController = NSHostingController(rootView: MenuSettings(preferences: preferences))
-        } else {
+        case Self.keys:
             window.contentViewController = NSHostingController(rootView: ShortcutSettings(shortcuts: shortcuts))
+        case Self.updates:
+            window.contentViewController = NSHostingController(rootView: UpdateSettings(updater: updater))
+        default:
+            break
+        }
+    }
+}
+
+@MainActor
+private struct UpdateSettings: View {
+    @ObservedObject var updater: AppUpdater
+    @State private var confirming = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                GroupBox {
+                    VStack(alignment: .leading, spacing: 10) {
+                        LabeledContent("Version installée", value: updater.currentVersion)
+                        if let version = updater.availableVersion {
+                            LabeledContent("Version disponible", value: version)
+                        }
+                        if updater.busy || !updater.message.isEmpty {
+                            HStack(alignment: .top, spacing: 8) {
+                                if updater.busy {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                        .accessibilityLabel("Mise à jour en cours de traitement")
+                                }
+                                if !updater.message.isEmpty {
+                                    Text(updater.message)
+                                        .font(.callout)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                }
+
+                HStack(spacing: 8) {
+                    Button("Rechercher les mises à jour", systemImage: "arrow.clockwise") {
+                        updater.check()
+                    }
+                    if updater.availableVersion != nil {
+                        Button("Mettre à jour", systemImage: "arrow.down.circle") {
+                            confirming = true
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+                .disabled(updater.busy)
+
+                if let repository = URL(string: "https://github.com/Della-Rocca/Tiroir") {
+                    Link(destination: repository) {
+                        Label("Tiroir sur GitHub", systemImage: "arrow.up.right")
+                    }
+                    .font(.callout)
+                }
+            }
+            .padding(20)
+        }
+        .frame(width: 540, height: 478)
+        .alert("Installer la mise à jour ?", isPresented: $confirming) {
+            Button("Annuler", role: .cancel) {}
+            Button("Mettre à jour", role: .destructive) {
+                guard !updater.busy, updater.availableVersion != nil else { return }
+                updater.install()
+            }
+        } message: {
+            Text("Tiroir va redémarrer. Le contenu de Poche, les copies non épinglées et les captures non enregistrées seront perdus.")
         }
     }
 }

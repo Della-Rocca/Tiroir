@@ -128,6 +128,20 @@ Dans le Finder, utilisez **⇧⌘G** pour ouvrir les dossiers suivants.
 - Les références du volet et de Poche restent en mémoire jusqu’à la fermeture de Tiroir. Les images déposées sans fichier sont créées dans un sous-dossier `Tiroir-…` du dossier temporaire du Mac. Le Terminal affiche son emplacement avec `echo "$TMPDIR"`.
 - Les captures restent en mémoire tant que vous les gardez ouvertes dans Tiroir. Les fichiers enregistrés et les exports Images ou PDF vont dans le dossier choisi au moment de l’enregistrement.
 
+## Mises à jour
+
+[Télécharger Tiroir pour Mac Apple Silicon](https://raw.githubusercontent.com/Della-Rocca/Tiroir/stable/Updates/Tiroir.zip) (macOS 14 ou version ultérieure). Décompressez l’archive et placez Tiroir dans Applications. La distribution actuelle utilise une signature locale et ne bénéficie pas de la notarisation Apple. macOS peut bloquer le premier lancement ou redemander les autorisations après une mise à jour.
+
+Dans **Réglages de Tiroir → Mises à jour**, cliquez sur **Rechercher les mises à jour**. Si une nouvelle version est disponible, cliquez sur **Mettre à jour**. Sauvegardez vos captures et copies temporaires avant de confirmer le redémarrage.
+
+La recherche se fait à la demande sur GitHub, sans compte. Tiroir vérifie la signature Ed25519 du manifeste puis l’empreinte SHA-256 de l’archive avant de la décompresser. Seul un numéro de build supérieur est accepté.
+
+### Publier une version
+
+Sur le Mac de publication, augmentez `CFBundleVersion` et modifiez `CFBundleShortVersionString` dans `Resources/Info.plist`. Lancez `./publish.command`. Après les tests et la compilation, validez les modifications du code et les deux fichiers de `Updates/` dans le même commit. Poussez la branche `stable` sur GitHub.
+
+La clé privée est dans `~/Library/Application Support/Tiroir/Publication/signature.key`. Conservez une sauvegarde chiffrée hors du dépôt. Sa perte empêche de signer les mises à jour pour les installations existantes.
+
 ## Développement
 
 L’interface utilise les composants natifs de SwiftUI et d’AppKit. Le panneau, les listes et la barre d’outils de capture suivent l’apparence de macOS. Les couleurs choisies pour l’image et ses annotations restent inchangées en mode sombre.

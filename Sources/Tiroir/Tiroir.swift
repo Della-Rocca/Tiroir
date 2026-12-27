@@ -223,6 +223,10 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         }
     }
 
+    var readyForUpdate: Bool {
+        canLaunch && images.progress == nil && pdf.progress == nil && !captures.reading && notebook.flush()
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if images.progress != nil || pdf.progress != nil {
             let alert = NSAlert()
