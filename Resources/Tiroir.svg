@@ -1,19 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <title>Tiroir</title>
   <defs>
-    <linearGradient id="box" x2="0" y2="1">
-      <stop stop-color="#335b68"/><stop offset="1" stop-color="#122d3a"/>
+    <linearGradient id="case" x2="0" y2="1">
+      <stop stop-color="#484b50"/>
+      <stop offset="1" stop-color="#202125"/>
     </linearGradient>
-    <linearGradient id="front" x2="0" y2="1">
-      <stop stop-color="#95e1ce"/><stop offset="1" stop-color="#4ba898"/>
+    <linearGradient id="drawer" x2="0" y2="1">
+      <stop stop-color="#fafafa"/>
+      <stop offset="1" stop-color="#d4d5d8"/>
     </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="12" stdDeviation="13" flood-opacity=".23"/>
+    </filter>
+    <path id="shell" d="M376 96H648C756 96 812 104 864 156S924 264 924 372V644C924 752 916 808 864 860S756 920 648 920H376C268 920 212 912 160 860S100 752 100 644V372C100 264 108 208 160 156S268 96 376 96Z"/>
+    <path id="front" d="M288 242H388C404 242 410 247 416 262L422 278Q430 300 456 300H568Q594 300 602 278L608 262C614 247 620 242 636 242H736Q790 242 790 296V430Q790 484 736 484H288Q234 484 234 430V296Q234 242 288 242Z"/>
   </defs>
-  <rect x="101" y="106" width="822" height="822" rx="188" fill="#142833" opacity=".16"/>
-  <rect x="101" y="96" width="822" height="822" rx="188" fill="url(#box)"/>
-  <rect x="198" y="197" width="628" height="607" rx="90" fill="#0d212c"/>
-  <rect x="216" y="215" width="592" height="247" rx="73" fill="url(#front)"/>
-  <rect x="413" y="281" width="198" height="47" rx="23.5" fill="#173844"/>
-  <rect x="286" y="503" width="452" height="169" rx="30" fill="#efb760"/>
-  <rect x="257" y="542" width="510" height="169" rx="30" fill="#fffae7"/>
-  <path d="M216 629Q216 594 251 594H341Q371 594 389 617L411 644Q424 660 452 660H572Q600 660 613 644L635 617Q653 594 683 594H773Q808 594 808 629V713Q808 786 735 786H289Q216 786 216 713Z" fill="url(#front)"/>
+  <use href="#shell" fill="url(#case)" filter="url(#shadow)"/>
+  <use href="#shell" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="4"/>
+  <g fill="#000" opacity=".28" transform="translate(0 7)">
+    <use href="#front"/>
+    <use href="#front" y="290"/>
+  </g>
+  <g fill="url(#drawer)">
+    <use href="#front"/>
+    <use href="#front" y="290"/>
+  </g>
 </svg>

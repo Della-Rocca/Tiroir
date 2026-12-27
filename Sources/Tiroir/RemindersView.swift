@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 struct RemindersView: View {
     let visible: Bool
+    @Binding var noteTitle: String?
     @StateObject private var store = RemindersStore()
     @FocusState private var composing: Bool
     @State private var draft = ""
@@ -226,6 +227,15 @@ struct RemindersView: View {
                     }
                 }
             }
+        }
+        .task(id: noteTitle) {
+            guard let noteTitle, !Task.isCancelled else { return }
+            draft = noteTitle
+            hasDueDate = false
+            hasDueTime = false
+            dueDate = .now
+            composing = true
+            self.noteTitle = nil
         }
     }
 

@@ -8,16 +8,17 @@ struct StatsView: View {
     private let french = Locale(identifier: "fr_FR")
 
     var body: some View {
-        HStack(spacing: 12) {
-            reading("Processeur", "cpu", cpu?.formatted(.percent.precision(.fractionLength(0)).locale(french)))
-            Divider()
-            reading("Mémoire", "memorychip", memory.map { size($0.used, .memory) })
+        HStack(spacing: 14) {
+            Text("CPU \(cpu?.formatted(.percent.precision(.fractionLength(0)).locale(french)) ?? "…")")
+                .help("Charge du processeur")
+            Text("RAM \(memory.map { size($0.used, .memory) } ?? "…")")
                 .help("Mémoire active, câblée et compressée")
-            Divider()
-            reading("Disque libre", "internaldrive", storage.map { size($0.total - $0.used, .file) })
+            Text("\(storage.map { size($0.total - $0.used, .file) } ?? "…") libres")
                 .help("Espace disponible sur le volume personnel")
         }
-        .frame(height: 48)
+        .font(.callout)
+        .monospacedDigit()
+        .lineLimit(1)
         .task {
             cpu = nil
             var previous = StatsSample.cpuTicks()
@@ -42,15 +43,6 @@ struct StatsView: View {
 
     private func size(_ bytes: Int64, _ style: ByteCountFormatStyle.Style) -> String {
         bytes.formatted(.byteCount(style: style, allowedUnits: .gb).locale(french))
-    }
-
-    private func reading(_ title: String, _ icon: String, _ value: String?) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: icon).font(.callout).foregroundStyle(.secondary)
-            Text(value ?? "…").font(.headline).monospacedDigit()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 }
 

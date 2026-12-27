@@ -36,16 +36,45 @@ import UniformTypeIdentifiers
         named: "Complet.pdf"
     )
     let pages = try PDFEngine.pages(in: source)
-    let result = try #require(PDFEngine.export(pages, operation: .compress, to: fixture.directory).first)
+    let export = try PDFEngine.exportResult(pages, operation: .compress, to: fixture.directory)
+    let result = try #require(export.files.first)
+    let sourceLength = try Data(contentsOf: source).count
     #expect(try PDFFixture.pageText(at: result) == ["Texte intact", "Suite"])
-    #expect(try Data(contentsOf: result).count <= Data(contentsOf: source).count)
+    #expect(try Data(contentsOf: result).count <= sourceLength)
+    #expect(export.inputBytes == Int64(sourceLength))
 
     let other = try fixture.textPDF(["Autre source"], named: "Autre.pdf")
     let otherPage = try #require(PDFEngine.pages(in: other).first)
-    let reordered = try #require(PDFEngine.export(
+    let reorderedExport = try PDFEngine.exportResult(
         [pages[1], otherPage, pages[0]], operation: .compress, to: fixture.directory
-    ).first)
+    )
+    let reordered = try #require(reorderedExport.files.first)
     #expect(try PDFFixture.pageText(at: reordered) == ["Suite", "Autre source", "Texte intact"])
+    #expect(reorderedExport.inputBytes == nil)
+}
+
+@Test func pdfCompressionReducesImageDataAndPreservesDocumentOutline() throws {
+    let fixture = try PDFFixture()
+    let image = PDFFixture.stream(
+        "/Type /XObject /Subtype /Image /Width 1024 /Height 1024 /ColorSpace /DeviceRGB /BitsPerComponent 8",
+        Data(repeating: 68, count: 1024 * 1024 * 3)
+    )
+    let source = try fixture.pdf(
+        contents: [Data("q 100 0 0 55 0 0 cm /Photo Do Q".utf8)],
+        xObjects: "/Photo 7 0 R",
+        extraObjects: [
+            image,
+            Data("<< /Type /Outlines /First 9 0 R /Last 9 0 R /Count 1 >>".utf8),
+            Data("<< /Title (Index) /Parent 8 0 R /Dest [4 0 R /Fit] >>".utf8)
+        ],
+        catalog: "/Outlines 8 0 R"
+    )
+    let result = try #require(PDFEngine.export(
+        PDFEngine.pages(in: source), operation: .compress, to: fixture.directory
+    ).first)
+    #expect(try Data(contentsOf: result).count < Data(contentsOf: source).count)
+    let compressed = try #require(PDFDocument(url: result))
+    #expect(compressed.outlineRoot?.child(at: 0)?.label == "Index")
 }
 
 @Test func pdfThumbnailIsSmallAndRespectsRotation() throws {
@@ -203,11 +232,11 @@ private final class PDFFixture {
 
     func pdf(
         contents: [Data], named name: String = "Images.pdf", rotation: Int = 0,
-        xObjects: String = "", colorSpaces: String = "", extraObjects: [Data] = []
+        xObjects: String = "", colorSpaces: String = "", extraObjects: [Data] = [], catalog: String = ""
     ) throws -> URL {
         let kids = contents.indices.map { "\(4 + 2 * $0) 0 R" }.joined(separator: " ")
         var objects = [
-            Data("<< /Type /Catalog /Pages 2 0 R >>".utf8),
+            Data("<< /Type /Catalog /Pages 2 0 R \(catalog) >>".utf8),
             Data("<< /Type /Pages /Count \(contents.count) /Kids [\(kids)] >>".utf8),
             Data("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".utf8)
         ]

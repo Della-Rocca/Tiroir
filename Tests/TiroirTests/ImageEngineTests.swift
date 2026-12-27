@@ -118,6 +118,48 @@ import Testing
         for url in outputs { _ = try read(url, type: .jpeg) }
     }
 
+    @Test func testWebPRejectsOversizeImageUnlessResultFits() throws {
+        try withDirectory { directory in
+            let width = ImageEngine.webPMaxDimension + 1
+            let context = try #require(CGContext(
+                data: nil, width: width, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            ))
+            let input = directory.appendingPathComponent("Large.png")
+            let encoder = try #require(CGImageDestinationCreateWithURL(input as CFURL, UTType.png.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(encoder, try #require(context.makeImage()), nil)
+            try #require(CGImageDestinationFinalize(encoder))
+
+            var settings = ImageSettings()
+            settings.resize = true
+            settings.dimension = String(width)
+            #expect(!settings.valid)
+            #expect(ImageEngine.maxDimension(at: input) == width)
+            #expect(throws: (any Error).self) {
+                try ImageEngine.convert(input, to: directory, format: .webp, maxDimension: nil, quality: 0.8, stripMetadata: true)
+            }
+            let result = try ImageEngine.convert(
+                input, to: directory, format: .webp, maxDimension: ImageEngine.webPMaxDimension,
+                quality: 0.8, stripMetadata: true
+            )
+            #expect(ImageEngine.maxDimension(at: result) == ImageEngine.webPMaxDimension)
+        }
+    }
+
+    @Test func flatGraphicsUseSmallerLosslessWebP() throws {
+        try withDirectory { directory in
+            let input = try fixture(in: directory, type: .png)
+            let output = try ImageEngine.convert(
+                input, to: directory, format: .webp, maxDimension: nil, quality: 0.85, stripMetadata: true
+            )
+            let bytes = try Data(contentsOf: output)
+            let inputSize = try Data(contentsOf: input).count
+            #expect(bytes.count < inputSize)
+            #expect(String(decoding: bytes[12..<16], as: UTF8.self) == "VP8L")
+            _ = try read(output, type: .webP)
+        }
+    }
+
     @Test func testInvalidInputAndOptionsFailWithoutCreatingOutput() throws {
         try withDirectory { directory in
             let broken = directory.appendingPathComponent("illisible.png")

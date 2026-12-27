@@ -4,6 +4,7 @@ struct ImagesView: View {
     let app: Tiroir
     @ObservedObject var batch: FileBatch<URL>
     @Binding var settings: ImageSettings
+    @State private var webPCheck: (files: [URL], oversized: Int)?
 
     var body: some View {
         ToolStack {
@@ -33,10 +34,33 @@ struct ImagesView: View {
                 .disabled(batch.progress != nil)
                 BatchFooter(batch: batch, caffeine: app.caffeine, toPocket: app.addToPocket, export: {
                     if let folder = app.destination() { batch.convert(to: folder, settings: settings) }
-                }, valid: settings.valid)
+                }, valid: settings.valid && webPAllowsExport, exportLabel: "Convertir…")
             }
         }
         .onChange(of: settings) { batch.resetResult() }
+        .task(id: batch.items) {
+            let files = batch.items
+            let oversized = await Task.detached {
+                files.count { url in
+                    autoreleasepool {
+                        (ImageEngine.maxDimension(at: url) ?? 0) > ImageEngine.webPMaxDimension
+                    }
+                }
+            }.value
+            if !Task.isCancelled { webPCheck = (files, oversized) }
+        }
+    }
+
+    private var oversizedWebPCount: Int? {
+        guard settings.format == .webp, !settings.resize,
+              let webPCheck, webPCheck.files == batch.items else { return nil }
+        return webPCheck.oversized
+    }
+
+    private var webPAllowsExport: Bool {
+        guard settings.format == .webp, !settings.resize else { return true }
+        guard let oversizedWebPCount else { return false }
+        return oversizedWebPCount < batch.items.count
     }
 
     private var options: some View {
@@ -64,7 +88,22 @@ struct ImagesView: View {
                     .disabled(!settings.resize).accessibilityLabel("Limite en pixels")
                 Text("px")
             }
-            if !settings.valid { FileMessage("Saisissez un nombre entier entre 1 et 100 000 px.") }
+            if !settings.valid {
+                let maximum = settings.maximumDimension.formatted(.number.locale(Locale(identifier: "fr_FR")))
+                FileMessage("Saisissez un nombre entier entre 1 et \(maximum) px.")
+            }
+            if let count = oversizedWebPCount, count > 0 {
+                HStack {
+                    FileMessage(count == 1
+                        ? "1 image dépasse la limite WebP."
+                        : "\(count) images dépassent la limite WebP.")
+                    Spacer(minLength: 0)
+                    Button("Limiter à 16 383 px") {
+                        settings.dimension = String(ImageEngine.webPMaxDimension)
+                        settings.resize = true
+                    }
+                }
+            }
             Toggle("Supprimer les métadonnées", isOn: $settings.strip)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

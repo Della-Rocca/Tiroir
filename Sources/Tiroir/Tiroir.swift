@@ -54,6 +54,12 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     init(notebook: Notebook, clipboard: ClipboardHistory? = nil, defaults: UserDefaults = .standard,
          sampler: NSColorSampler = NSColorSampler(), pocket: Pocket? = nil) {
         self.pocket = pocket ?? Pocket()
+        imageSettings = ImageSettings(
+            format: defaults.string(forKey: "images.format").flatMap(ImageFormat.init(rawValue:)) ?? .webp,
+            quality: defaults.object(forKey: "images.quality") as? Double ?? 0.85,
+            strip: defaults.object(forKey: "images.strip") as? Bool ?? true
+        )
+        pdfOperation = defaults.bool(forKey: "pdf.compress") ? .compress : .merge
         self.sampler = sampler
         preferences = MenuPreferences(defaults: defaults)
         shortcuts = GlobalShortcuts(defaults: defaults)

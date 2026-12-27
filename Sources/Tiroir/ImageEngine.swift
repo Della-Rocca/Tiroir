@@ -2,6 +2,7 @@ import Darwin
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+import libwebp
 
 enum ImageFormat: String, CaseIterable, Sendable {
     case jpeg = "JPEG"
@@ -29,6 +30,8 @@ enum ImageFormat: String, CaseIterable, Sendable {
 }
 
 enum ImageEngine {
+    static let webPMaxDimension = Int(WEBP_MAX_DIMENSION)
+
     // Ces opérations synchrones sont à appeler depuis une tâche hors du thread principal.
     static func convert(
         _ url: URL, to directory: URL, format: ImageFormat, maxDimension: Int?,
@@ -40,6 +43,7 @@ enum ImageEngine {
         guard let source = open(url) else { throw ConversionError.unreadable(url) }
 
         let limit = min(maxDimension ?? Int.max, source.maxSize)
+        if format == .webp, limit > webPMaxDimension { throw ConversionError.webPDimensions(url) }
         let image: CGImage?
         if limit < source.maxSize || (2...8).contains(source.orientation) {
             image = orientedThumbnail(source.image, index: source.index, limit: limit)
@@ -71,6 +75,8 @@ enum ImageEngine {
         guard let source = open(url) else { return nil }
         return orientedThumbnail(source.image, index: source.index, limit: min(source.maxSize, max(1, maxPixels)))
     }
+
+    static func maxDimension(at url: URL) -> Int? { open(url)?.maxSize }
 
     private struct Source {
         let image: CGImageSource
@@ -194,6 +200,7 @@ enum ImageEngine {
     private enum ConversionError: LocalizedError {
         case invalidDimension
         case invalidQuality
+        case webPDimensions(URL)
         case unreadable(URL)
         case encoding(ImageFormat, Error?)
         case writing(URL, Error?)
@@ -204,6 +211,8 @@ enum ImageEngine {
                 "La dimension maximale doit être supérieure à zéro."
             case .invalidQuality:
                 "La qualité doit être un nombre compris entre 0 et 1."
+            case .webPDimensions(let url):
+                "L’image « \(url.lastPathComponent) » dépasse la limite WebP de 16 383 px."
             case .unreadable(let url):
                 "Impossible de lire l’image « \(url.lastPathComponent) »."
             case .encoding(let format, let error):

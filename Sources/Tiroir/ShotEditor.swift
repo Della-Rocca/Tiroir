@@ -287,9 +287,23 @@ final class ShotEditor: NSObject, ObservableObject, NSWindowDelegate {
         report(board.setString(sample, forType: .string) ? "\(sample) copié." : "Copie impossible.")
     }
 
-    func save() {
+    func saveAs() {
         guard let data = output() else { return }
         if let message = Captures.savePNG(data) { report(message) }
+    }
+
+    func save() {
+        guard let data = output() else { return }
+        let destination = UserDefaults.standard.string(forKey: "capture.destination")
+            .flatMap(CaptureDestination.init(rawValue:)) ?? .downloads
+        do {
+            let directory = try FileManager.default.url(for: destination.directory, in: .userDomainMask,
+                                                        appropriateFor: nil, create: true)
+            _ = try Captures.writePNG(data, to: directory)
+            report("Image enregistrée.")
+        } catch {
+            report("Enregistrement impossible. Vérifiez le dossier dans les réglages de Capture.")
+        }
     }
 
     func pin() {
@@ -335,8 +349,15 @@ private final class EditorWindow: NSWindow {
             return super.performKeyEquivalent(with: event)
         }
         switch key {
-        case "c": editor.copyPNG()
-        case "s": editor.save()
+        case "c", "s":
+            let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
+            guard modifiers == .command || (key == "s" && modifiers == [.command, .shift]) else {
+                return super.performKeyEquivalent(with: event)
+            }
+            guard !event.isARepeat else { return true }
+            if key == "c" { editor.copyPNG() }
+            else if modifiers.contains(.shift) { editor.saveAs() }
+            else { editor.save() }
         case "w": editor.close()
         case "z": event.modifierFlags.contains(.shift) ? editor.redo() : editor.undo()
         case "d": editor.duplicate()

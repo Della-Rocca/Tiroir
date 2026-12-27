@@ -48,6 +48,18 @@ enum CaptureMode: String, CaseIterable {
     }
 }
 
+enum CaptureDestination: String, CaseIterable {
+    case downloads, desktop, pictures
+
+    var directory: FileManager.SearchPathDirectory {
+        switch self {
+        case .downloads: .downloadsDirectory
+        case .desktop: .desktopDirectory
+        case .pictures: .picturesDirectory
+        }
+    }
+}
+
 @MainActor
 final class Captures: ObservableObject {
     struct Shot {
@@ -71,6 +83,7 @@ final class Captures: ObservableObject {
 
     @Published private(set) var last: Shot?
     @Published private(set) var text: String?
+    @Published private(set) var directText: String?
     @Published var showingText = false
     @Published var message: String?
     @Published private(set) var reading = false
@@ -96,7 +109,7 @@ final class Captures: ObservableObject {
                 self.revision += 1
                 self.text = nil
                 self.showingText = false
-                self.message = nil
+                if self.directText == nil { self.message = nil }
             }
             editor.onClose = { [weak self] closed in
                 guard let self else { return }
@@ -158,9 +171,12 @@ final class Captures: ObservableObject {
                     message = mode == .display ? "Impossible de capturer l’écran." : "Capture annulée."
                     return
                 }
-                present(try Shot(png: png))
-                // Rouvrir le panneau pendant que Vision traite la sélection.
-                if mode == .text { Task { await copyText() } }
+                if mode == .text {
+                    // Rouvrir le panneau pendant que Vision traite la sélection.
+                    Task { await recognizeSelection(png) }
+                } else {
+                    present(try Shot(png: png))
+                }
             }
         } catch {
             message = mode == .scroll
@@ -177,6 +193,7 @@ final class Captures: ObservableObject {
         last = shot
         needsPermission = false
         text = nil
+        directText = nil
         showingText = false
         message = nil
     }
@@ -195,7 +212,7 @@ final class Captures: ObservableObject {
     static func savePNG(_ png: Data) -> String? {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
-        panel.nameFieldStringValue = "Capture \(Date.now.formatted(.iso8601).replacingOccurrences(of: ":", with: "-")).png"
+        panel.nameFieldStringValue = "\(filename(for: .now)).png"
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         do {
             try png.write(to: url, options: .atomic)
@@ -203,6 +220,56 @@ final class Captures: ObservableObject {
         } catch {
             return "Enregistrement impossible. Choisissez un autre emplacement."
         }
+    }
+
+    static func writePNG(_ png: Data, to directory: URL, at date: Date = .now) throws -> URL {
+        let name = filename(for: date)
+        var index = 1
+        while true {
+            let suffix = index == 1 ? "" : "-\(index)"
+            let url = directory.appending(path: "\(name)\(suffix).png", directoryHint: .notDirectory)
+            do {
+                try png.write(to: url, options: .withoutOverwriting)
+                return url
+            } catch {
+                let details = error as NSError
+                guard details.domain == NSCocoaErrorDomain,
+                      details.code == CocoaError.Code.fileWriteFileExists.rawValue else { throw error }
+                index += 1
+            }
+        }
+    }
+
+    private static func filename(for date: Date) -> String {
+        "Capture \(date.formatted(.iso8601).replacingOccurrences(of: ":", with: "-"))"
+    }
+
+    func recognizeSelection(_ png: Data) async {
+        guard !reading else { return }
+        directText = nil
+        reading = true
+        defer { reading = false }
+        do {
+            let result = try await Task.detached { try TextRecognition.readText(in: png) }.value
+            guard !result.isEmpty else {
+                message = "Aucun texte détecté."
+                return
+            }
+            directText = result
+            copySelectionText()
+        } catch {
+            message = "Impossible de lire le texte de la capture."
+        }
+    }
+
+    func copySelectionText() {
+        guard let directText else { return }
+        copyRecognizedText(directText)
+    }
+
+    func dismissSelectionText() {
+        directText = nil
+        message = nil
     }
 
     func copyText() async {
@@ -222,11 +289,15 @@ final class Captures: ObservableObject {
             }
             guard let text else { return }
             showingText = true
-            pasteboard.clearContents()
-            message = pasteboard.setString(text, forType: .string) ? "Texte copié." : "Copie impossible."
+            copyRecognizedText(text)
         } catch {
             message = "Impossible de lire le texte de la capture."
         }
+    }
+
+    private func copyRecognizedText(_ text: String) {
+        pasteboard.clearContents()
+        message = pasteboard.setString(text, forType: .string) ? "Texte copié." : "Copie impossible."
     }
 }
 
@@ -246,7 +317,15 @@ struct CaptureView: View {
                 modeButton(.scroll)
             }
 
-            if let shot = captures.last {
+            if let text = captures.directText {
+                textPreview(text)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                HStack {
+                    Button("Copier le texte", action: captures.copySelectionText)
+                    closePreview(action: captures.dismissSelectionText)
+                }
+                .controlSize(.small)
+            } else if let shot = captures.last {
                 if captures.text != nil {
                     Picker("Aperçu", selection: $captures.showingText) {
                         Text("Image").tag(false)
@@ -268,10 +347,7 @@ struct CaptureView: View {
                     Button("OCR") { Task { await captures.copyText() } }
                         .help("Copier le texte de l’image")
                     Button("Enregistrer…") { captures.save() }
-                    Button { captures.present(nil) } label: {
-                        Label("Fermer l’aperçu", systemImage: "xmark").labelStyle(.iconOnly)
-                    }
-                    .help("Fermer l’aperçu")
+                    closePreview { captures.present(nil) }
                 }
                 .controlSize(.small)
                 .disabled(captures.reading)
@@ -301,14 +377,25 @@ struct CaptureView: View {
             .help(mode.help)
     }
 
+    private func closePreview(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label("Fermer l’aperçu", systemImage: "xmark").labelStyle(.iconOnly)
+        }
+        .help("Fermer l’aperçu")
+    }
+
+    private func textPreview(_ text: String) -> some View {
+        ScrollView {
+            Text(text)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     @ViewBuilder
     private func preview(_ shot: Captures.Shot) -> some View {
         if captures.showingText, let text = captures.text {
-            ScrollView {
-                Text(text)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            textPreview(text)
         } else if shot.isScrolling {
             ScrollView {
                 Image(nsImage: shot.image).resizable().scaledToFit()

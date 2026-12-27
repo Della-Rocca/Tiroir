@@ -131,10 +131,24 @@ struct BatchFooter<Item: Hashable>: View {
     let toPocket: ([URL]) -> Void
     let export: () -> Void
     var valid = true
+    var exportLabel = "Exporter…"
 
     var body: some View {
         VStack(spacing: 5) {
             if let message = batch.message { FileMessage(message) }
+            if let size = batch.exportSize, let input = size.input, let change = size.change {
+                let before = ExportSize.label(for: input)
+                let after = ExportSize.label(for: size.output)
+                HStack(spacing: 8) {
+                    Text("\(before) → \(after)")
+                        .monospacedDigit()
+                        .accessibilityLabel("Avant \(before), après \(after)")
+                    Spacer(minLength: 0)
+                    Text(change)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
             HStack(spacing: 8) {
                 if let progress = batch.progress {
                     ProgressView().progressViewStyle(.circular)
@@ -152,8 +166,8 @@ struct BatchFooter<Item: Hashable>: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(count == 1 ? "1 fichier créé" : "\(count) fichiers créés")
                                 .font(.callout)
-                            if let size = batch.outputSize {
-                                Text(size).font(.caption).foregroundStyle(.secondary)
+                            if let size = batch.exportSize, size.input == nil {
+                                Text(ExportSize.label(for: size.output)).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         Button("Afficher") { NSWorkspace.shared.activateFileViewerSelecting(batch.outputs) }
@@ -162,7 +176,7 @@ struct BatchFooter<Item: Hashable>: View {
                             .help("Ajouter les fichiers créés à Poche")
                     }
                     Spacer(minLength: 0)
-                    Button("Exporter…", action: export)
+                    Button(exportLabel, action: export)
                         .buttonStyle(.borderedProminent)
                         .disabled(!valid || batch.items.isEmpty)
                 }

@@ -6,6 +6,7 @@ import SwiftUI
 final class SettingsWindow: NSWindowController, NSToolbarDelegate {
     private static let tools = NSToolbarItem.Identifier("menu")
     private static let keys = NSToolbarItem.Identifier("shortcuts")
+    private static let options = NSToolbarItem.Identifier("options")
     private static let updates = NSToolbarItem.Identifier("updates")
     private let preferences: MenuPreferences
     private let shortcuts: GlobalShortcuts
@@ -36,7 +37,7 @@ final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.tools, Self.keys, Self.updates] }
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.tools, Self.keys, Self.options, Self.updates] }
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarAllowedItemIdentifiers(toolbar) }
     func toolbarSelectableItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarAllowedItemIdentifiers(toolbar) }
 
@@ -47,6 +48,7 @@ final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         switch id {
         case Self.tools: (label, symbol) = ("Barre des menus", "menubar.rectangle")
         case Self.keys: (label, symbol) = ("Raccourcis", "keyboard")
+        case Self.options: (label, symbol) = ("Outils", "slider.horizontal.3")
         case Self.updates: (label, symbol) = ("Mises à jour", "arrow.clockwise")
         default: return nil
         }
@@ -70,6 +72,8 @@ final class SettingsWindow: NSWindowController, NSToolbarDelegate {
             window.contentViewController = NSHostingController(rootView: MenuSettings(preferences: preferences))
         case Self.keys:
             window.contentViewController = NSHostingController(rootView: ShortcutSettings(shortcuts: shortcuts))
+        case Self.options:
+            window.contentViewController = NSHostingController(rootView: ToolSettings())
         case Self.updates:
             window.contentViewController = NSHostingController(rootView: UpdateSettings(updater: updater))
         default:
@@ -303,5 +307,42 @@ private struct ShortcutSettings: View {
             }
         }
         if !errors.isEmpty { failure = errors.joined(separator: "\n\n") }
+    }
+}
+
+private struct ToolSettings: View {
+    @AppStorage("capture.destination") private var destination = "downloads"
+    @AppStorage("images.format") private var format = ImageFormat.webp.rawValue
+    @AppStorage("images.quality") private var quality = 0.85
+    @AppStorage("images.strip") private var strip = true
+    @AppStorage("pdf.compress") private var compress = false
+
+    var body: some View {
+        Form {
+            Section("Capture d’écran") {
+                Picker("Enregistrement rapide", selection: $destination) {
+                    Text("Téléchargements").tag("downloads")
+                    Text("Bureau").tag("desktop")
+                    Text("Images").tag("pictures")
+                }
+                Text("Dans l’éditeur, ⌘C copie l’image et ⌘S l’enregistre dans ce dossier. La capture de texte (OCR) ne conserve que le texte.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Section("Images au prochain lancement") {
+                Picker("Format", selection: $format) {
+                    ForEach(ImageFormat.allCases, id: \.self) { Text($0.rawValue).tag($0.rawValue) }
+                }
+                if format != ImageFormat.png.rawValue {
+                    Slider(value: $quality, in: 0.05...1, step: 0.01) {
+                        Text("Qualité \(Int((quality * 100).rounded())) %")
+                    }
+                }
+                Toggle("Supprimer les métadonnées", isOn: $strip)
+            }
+            Section("PDF au prochain lancement") {
+                Toggle("Sélectionner la compression par défaut", isOn: $compress)
+            }
+        }
+        .formStyle(.grouped)
     }
 }

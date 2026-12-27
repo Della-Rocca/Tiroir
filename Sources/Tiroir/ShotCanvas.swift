@@ -401,7 +401,8 @@ final class ShotCanvas: NSView, NSTextViewDelegate {
         case 36:
             if let mark = editor.selection, mark.tool == .text { beginText(mark) }
         default:
-            if let key = event.charactersIgnoringModifiers?.lowercased(),
+            if !event.modifierFlags.contains(.control),
+               let key = event.charactersIgnoringModifiers?.lowercased(),
                let tool = MarkTool.allCases.first(where: { $0.shortcut == key }) {
                 editor.choose(tool)
             } else { super.keyDown(with: event) }

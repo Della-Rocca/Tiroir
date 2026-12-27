@@ -30,9 +30,32 @@ func encodeWebP(_ image: CGImage, quality: Double, metadata: [CFString: Any]?) t
         throw WebPError.encoding
     }
     var result: UnsafeMutablePointer<UInt8>?
-    let count = withExtendedLifetime(context) {
+    var count = withExtendedLifetime(context) {
         WebPEncodeRGBA(bytes.assumingMemoryBound(to: UInt8.self), Int32(width), Int32(height),
                        Int32(4 * width), Float(quality * 100), &result)
+    }
+    // Les aplats des captures et des schémas sont souvent plus légers sans perte.
+    // Éviter le second encodage sur les photos et les très grandes images.
+    if width * height <= 8_000_000, count > 0 {
+        withExtendedLifetime(context) {
+            let pixels = bytes.assumingMemoryBound(to: UInt8.self)
+            let step = max(1, width * height / 512)
+            var flat = 0, sampled = 0
+            for i in stride(from: 1, to: width * height, by: step) {
+                sampled += 1
+                if memcmp(pixels + i * 4, pixels + (i - 1) * 4, 4) == 0 { flat += 1 }
+            }
+            guard sampled > 0, flat * 2 >= sampled else { return }
+            var alternative: UnsafeMutablePointer<UInt8>?
+            let size = WebPEncodeLosslessRGBA(pixels, Int32(width), Int32(height), Int32(4 * width), &alternative)
+            if let alternative, size > 0, size < count {
+                WebPFree(result)
+                result = alternative
+                count = size
+            } else {
+                WebPFree(alternative)
+            }
+        }
     }
     guard let result, count > 0 else { throw WebPError.encoding }
     defer { WebPFree(result) }

@@ -4,7 +4,7 @@ Ouvrez `Tiroir.app` dans le Finder. Une icône de deux tiroirs apparaît dans la
 
 Si la barre des menus manque de place et que l’icône est hors de vue, ouvrez à nouveau `Tiroir.app` depuis le Finder. Le panneau apparaît alors en haut à droite de l’écran.
 
-L’épingle **Garder ouvert** maintient le panneau à l’écran quand vous passez à une autre app. Pour quitter, cliquez sur le bouton d’alimentation en bas de la barre latérale ou utilisez **⌘Q**.
+L’épingle **Garder ouvert** maintient le panneau à l’écran quand vous passez à une autre app. Pour quitter, cliquez sur le bouton d’alimentation en bas à droite du panneau ou utilisez **⌘Q**.
 
 ## Personnaliser la barre des menus
 
@@ -14,6 +14,10 @@ Ouvrez **Réglages…** en bas de la barre latérale. Dans **Barre des menus**, 
 - **Icône séparée** ajoute l’outil dans la barre du haut. Un clic ouvre ou ferme son panneau. Un clic droit affiche le tableau de bord.
 
 **Réinitialiser** rétablit l’ordre initial et retire les icônes séparées. Vos raccourcis restent en place.
+
+## Régler les outils
+
+Dans **Réglages… > Outils**, choisissez le dossier d’enregistrement des captures parmi Téléchargements, Bureau ou Images. Les préférences Images (format, qualité, métadonnées) et PDF (compression par défaut) s’appliquent au prochain lancement.
 
 ## Configurer les raccourcis
 
@@ -27,11 +31,11 @@ Les commandes de **Captures d’écran** lancent la sélection ou la capture dir
 
 Les quatre boutons lancent directement une capture de zone, une capture de fenêtre, la reconnaissance de texte ou la pipette. Les lignes en dessous ouvrent Notes, Presse-papiers, Poche et Caféine. Glissez des fichiers sur l’accueil pour les ajouter à Poche.
 
-Le bas du panneau indique la charge du processeur, la mémoire utilisée et l’espace disque libre. Les mesures se rafraîchissent uniquement quand l’accueil est visible.
+Le bas du panneau indique la charge du processeur, la mémoire utilisée et l’espace disque libre. Les mesures se rafraîchissent uniquement quand le panneau est visible.
 
 ## Outils
 
-- **Notes** s’ouvre sur une note vide à la première utilisation. Chaque pastille porte le numéro de la note dans la rangée. La note active prend la couleur d’accent du Mac. Les notes se renumérotent après une suppression, sans changer de nom sur le disque. Cliquez sur une pastille pour changer de note, sur **+** pour en ajouter une ou sur la corbeille pour supprimer la note active. Si vous supprimez la dernière note, vous retrouvez une page vide. La corbeille du Mac permet de récupérer une note supprimée. Les anciens fichiers numérotés restent accessibles. Les fichiers sont enregistrés automatiquement dans `~/Library/Application Support/Tiroir/Notes/`. Quittez Tiroir avant de les modifier dans un autre éditeur.
+- **Notes** s’ouvre sur une note vide à la première utilisation. Chaque pastille porte le numéro de la note dans la rangée. La note active prend la couleur d’accent du Mac. Le bouton **Créer un rappel** préremplit le titre dans Rappels avec la première ligne non vide de la note. Vérifiez la liste et cliquez sur **Ajouter**. Les notes se renumérotent après une suppression, sans changer de nom sur le disque. Cliquez sur une pastille pour changer de note, sur **+** pour en ajouter une ou sur la corbeille pour supprimer la note active. Si vous supprimez la dernière note, vous retrouvez une page vide. La corbeille du Mac permet de récupérer une note supprimée. Les anciens fichiers numérotés restent accessibles. Les fichiers sont enregistrés automatiquement dans `~/Library/Application Support/Tiroir/Notes/`. Quittez Tiroir avant de les modifier dans un autre éditeur.
 - **Rappels** affiche les rappels à terminer dans la liste choisie. Cliquez sur **Autoriser l’accès** pour connecter l’app Rappels du Mac. Pour retrouver les rappels sur iPhone, choisissez une liste iCloud du même compte, avec Rappels activé sur les deux appareils. Cliquez au milieu de la liste vide ou sous le dernier rappel, saisissez son titre puis appuyez sur Entrée. **Date** ajoute une échéance et **Heure** active une alerte.
 - **Capture** propose une zone, une fenêtre, l’écran principal, la reconnaissance de texte et la capture défilante. macOS peut demander l’autorisation d’enregistrer l’écran.
 - **Couleurs** compare deux couleurs prélevées à la pipette ou saisies au format HEX. Utilisez **Prélever pour le texte**, puis **Prélever pour le fond** ou **⌘⇧B** dans ce panneau. Après chaque prélèvement, Tiroir revient sur l’aperçu et indique le rapport de contraste et les résultats WCAG AA et AAA pour deux tailles de texte. Ajustez la teinte, la saturation et la luminosité de chaque couleur. **Corriger AA** modifie la couleur choisie pour atteindre au moins 4,5:1 pour le texte courant. Utilisez **Enregistrer la paire** pour conserver les deux couleurs sur le Mac. Pour les retrouver, ouvrez **Palette**.
@@ -67,7 +71,9 @@ Cliquez sur l’épingle pour fermer le panneau au prochain clic extérieur. Ima
 - Dans **PDF**, les flèches changent l’ordre des pages. Un clic droit place une page au début ou à la fin. La croix retire la page de la sélection. Choisissez ensuite l’opération. La compression conserve le texte sélectionnable. Le gain de poids dépend du document. Pour un PDF complet déjà optimisé, Tiroir conserve la version la plus légère.
 - **Extraire les images intégrées** récupère les images des pages au format JPEG ou PNG. Les dessins vectoriels et les images encodées directement dans les instructions de la page ne sont pas extraits. Les documents verrouillés et certaines restrictions d’accès empêchent le traitement.
 
-Cliquez sur **Exporter…**, puis choisissez un dossier. Les fichiers existants sont conservés. En cas de conflit, un numéro est ajouté au nom. Après l’export, **Afficher** sélectionne les résultats dans le Finder et **Poche** les ajoute à la liste temporaire.
+Cliquez sur **Exporter…**, puis choisissez un dossier. Les fichiers existants sont conservés. En cas de conflit, un numéro est ajouté au nom. Pour les images converties et les PDF entiers comparables, le bilan indique le poids avant et après traitement, y compris si le fichier est plus lourd. Pour un WebP, le grand côté ne peut pas dépasser 16 383 px.
+
+Après l’export, **Afficher** sélectionne les résultats dans le Finder et **Poche** les ajoute à la liste temporaire.
 
 ## Garder le Mac éveillé
 
@@ -99,12 +105,12 @@ Après une capture de zone, de fenêtre, d’écran ou de page défilante, l’�
 - Le menu **…** propose aussi l’ellipse, le trait, le surligneur, la pixellisation, le masque opaque et le recadrage. **Pour cacher une donnée sensible, utilisez le masque opaque.** Le flou et la pixellisation peuvent laisser des indices.
 - Avec la sélection (**V**), déplacez une annotation ou tirez ses poignées. Double-cliquez sur un texte pour le modifier. Les flèches du clavier déplacent la sélection d’un pixel, ou de dix avec Maj. **⌘D** duplique, **⌘Z** annule et **⇧⌘Z** rétablit.
 - Survolez l’image et appuyez sur **Tab** pour copier la couleur d’origine en HEX. La règle et les dimensions indiquent les pixels du fichier. Dans une fenêtre étroite, la poignée de glisser-déposer, la couleur, les dimensions et le zoom passent sous l’image. Pincez pour zoomer ou cliquez sur le pourcentage. Maintenez **Espace** et faites glisser l’image pour vous déplacer.
-- **⌘C** copie l’image et **⌘S** enregistre un PNG. La poignée en forme de document permet de faire glisser le PNG vers le Finder. Le menu **…** permet aussi de l’ajouter à **Poche**. Le PNG inclut les annotations et le recadrage à la résolution de l’image, quel que soit le zoom. Les annotations y sont intégrées et ne sont plus modifiables séparément.
+- **⌘C** copie l’image. **⌘S** enregistre le PNG directement dans Téléchargements par défaut. **⇧⌘S** ouvre le dialogue d’enregistrement. La poignée en forme de document permet de faire glisser le PNG vers le Finder. Le menu **…** permet aussi de l’ajouter à **Poche**. Le PNG inclut les annotations et le recadrage à la résolution de l’image, quel que soit le zoom. Les annotations y sont intégrées et ne sont plus modifiables séparément.
 - L’épingle garde une copie de l’image au-dessus des autres fenêtres. Faites-la glisser pour la déplacer, tirez un bord pour la redimensionner ou utilisez le clic droit pour régler son opacité.
 
 ## Copier du texte à l’écran
 
-Cliquez sur **Texte (OCR)** et tracez un rectangle autour du texte. Tiroir copie le texte reconnu et l’affiche dans l’onglet **Texte**. L’onglet **Image** permet de vérifier l’original. Si aucun texte n’est détecté, le presse-papiers reste intact.
+Cliquez sur **Texte (OCR)** et tracez un rectangle autour du texte. Tiroir copie et affiche le texte reconnu sans garder l’image de la sélection. Fermez le texte pour retrouver la capture précédente. Si aucun texte n’est détecté, le presse-papiers reste intact.
 
 Pour lire une capture déjà réalisée, utilisez **OCR** dans le panneau ou **Copier le texte (OCR)** dans le menu **…** de l’éditeur. La reconnaissance tient compte du recadrage et des annotations. La reconnaissance du français et de l’anglais s’effectue sur le Mac.
 
@@ -126,7 +132,7 @@ Dans le Finder, utilisez **⇧⌘G** pour ouvrir les dossiers suivants.
 - macOS gère les préférences dans `~/Library/Preferences/local.tiroir.macos.plist`. Elles comprennent les raccourcis, les favoris, les icônes, les couleurs, la palette et les sélections.
 - Les rappels sont enregistrés dans la liste choisie dans Rappels. La synchronisation dépend du compte associé à cette liste.
 - Les références du volet et de Poche restent en mémoire jusqu’à la fermeture de Tiroir. Les images déposées sans fichier sont créées dans un sous-dossier `Tiroir-…` du dossier temporaire du Mac. Le Terminal affiche son emplacement avec `echo "$TMPDIR"`.
-- Les captures restent en mémoire tant que vous les gardez ouvertes dans Tiroir. Les fichiers enregistrés et les exports Images ou PDF vont dans le dossier choisi au moment de l’enregistrement.
+- Les captures restent en mémoire tant que vous les gardez ouvertes dans Tiroir. Le dossier des captures enregistrées avec ⌘S se règle dans **Outils**. Pour les autres enregistrements et exports, choisissez le dossier au moment de l’enregistrement.
 
 ## Mises à jour
 
@@ -158,7 +164,7 @@ Le script de compilation crée une app signée localement pour ce Mac. Quittez l
 
 ### Interface des mini-apps
 
-Le panneau de 586 × 474 points fournit le titre, l’épingle et les marges. Dans `Sources/Tiroir/ToolComponents.swift`, `ToolLayout` définit les marges de 20 points, les intervalles de 12 points entre sections et de 8 points entre commandes, ainsi que la hauteur minimale de 40 points pour les lignes des listes.
+Le panneau de 586 × 492 points fournit le titre, l’épingle et les marges. Dans `Sources/Tiroir/ToolComponents.swift`, `ToolLayout` définit les marges de 20 points, les intervalles de 12 points entre sections et de 8 points entre commandes, ainsi que la hauteur minimale de 40 points pour les lignes des listes.
 
 - Commencez une mini-app par `ToolStack`. Placez les commandes courantes dans `ToolBarRow`. Pour les fichiers, gardez le nombre d’éléments à gauche et les actions à droite.
 - Utilisez `ToolAction` pour les raccourcis du tableau de bord et les modes de capture. Réservez le bouton accentué à l’action principale.

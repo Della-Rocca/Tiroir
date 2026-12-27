@@ -44,6 +44,12 @@ enum PDFEngine {
     }
 
     static func export(_ pages: [PDFPageRef], operation: PDFOperation, to directory: URL) throws -> [URL] {
+        try exportResult(pages, operation: operation, to: directory).files
+    }
+
+    static func exportResult(
+        _ pages: [PDFPageRef], operation: PDFOperation, to directory: URL
+    ) throws -> (files: [URL], inputBytes: Int64?) {
         guard !pages.isEmpty else { throw Failure.emptySelection }
         var documents: [URL: PDFDocument] = [:]
         // PDFPage only holds a weak reference to its document.
@@ -61,6 +67,7 @@ enum PDFEngine {
 
         do {
             let output = try ExportDirectory(directory)
+            var inputBytes: Int64?
             switch operation {
             case .merge:
                 try output.stage(try combined(sources).dataRepresentation(), named: "PDF fusionné", extension: "pdf")
@@ -71,11 +78,18 @@ enum PDFEngine {
                     }
                 }
             case .compress:
-                let document = try combined(sources)
-                try output.stage(
-                    compressed(document, references: pages, documents: documents),
-                    named: "PDF compressé", extension: "pdf"
-                )
+                let url = pages[0].url.standardizedFileURL
+                let wholeDocument = documents[url].flatMap { source in
+                    pages.count == source.pageCount && pages.enumerated().allSatisfy {
+                        $0.offset == $0.element.index && $0.element.url.standardizedFileURL == url
+                    } ? source : nil
+                }
+                let original = wholeDocument.flatMap { source in
+                    source.isEncrypted ? nil : try? Data(contentsOf: url, options: .mappedIfSafe)
+                }
+                if let original { inputBytes = Int64(original.count) }
+                let document = try (original == nil ? nil : wholeDocument) ?? combined(sources)
+                try output.stage(compressed(document, original: original), named: "PDF compressé", extension: "pdf")
             case .extractImages:
                 let scanner = try PDFImageScanner()
                 var count = 0
@@ -90,7 +104,7 @@ enum PDFEngine {
                 }
                 guard count > 0 else { throw Failure.noImages }
             }
-            return try output.publish()
+            return (try output.publish(), inputBytes)
         } catch let failure as Failure {
             throw failure
         } catch {
@@ -114,24 +128,17 @@ enum PDFEngine {
         return document
     }
 
-    private static func compressed(
-        _ document: PDFDocument, references: [PDFPageRef], documents: [URL: PDFDocument]
-    ) -> Data? {
-        var smallest = document.dataRepresentation()
+    private static func compressed(_ document: PDFDocument, original: Data?) -> Data? {
+        var smallest = original
+        if let rewritten = document.dataRepresentation(),
+           smallest.map({ rewritten.count < $0.count }) ?? true {
+            smallest = rewritten
+        }
         if let optimized = document.dataRepresentation(options: [
             PDFDocumentWriteOption.saveImagesAsJPEGOption: true,
             PDFDocumentWriteOption.optimizeImagesForScreenOption: true
         ]), smallest.map({ optimized.count < $0.count }) ?? true {
             smallest = optimized
-        }
-
-        let url = references[0].url.standardizedFileURL
-        if let source = documents[url], !source.isEncrypted,
-           references.count == source.pageCount,
-           references.enumerated().allSatisfy({ $0.offset == $0.element.index && $0.element.url.standardizedFileURL == url }),
-           let original = try? Data(contentsOf: url, options: .mappedIfSafe),
-           smallest.map({ original.count <= $0.count }) ?? true {
-            smallest = original
         }
         return smallest
     }

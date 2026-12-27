@@ -5,7 +5,7 @@ private extension PDFOperation {
         switch self {
         case .merge: "Assembler en un PDF"
         case .split: "Créer un PDF par page"
-        case .compress: "Compresser en un PDF"
+        case .compress: "Compresser les pages en un PDF"
         case .extractImages: "Extraire les images intégrées"
         }
     }
@@ -44,7 +44,7 @@ struct PDFToolsView: View {
                 .disabled(batch.progress != nil)
                 BatchFooter(batch: batch, caffeine: app.caffeine, toPocket: app.addToPocket, export: {
                     if let folder = app.destination() { batch.export(to: folder, operation: operation) }
-                })
+                }, exportLabel: operation == .compress ? "Compresser…" : "Exporter…")
             }
         }
         .onChange(of: operation) { batch.resetResult() }

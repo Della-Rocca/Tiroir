@@ -20,8 +20,6 @@ struct Dashboard: View {
             Activity(notebook: app.notebook, clipboard: app.clipboard, pocket: app.pocket,
                      caffeine: app.caffeine) { app.tool = $0 }
             Spacer(minLength: 0)
-            Divider()
-            StatsView()
         }
     }
 

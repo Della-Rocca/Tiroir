@@ -55,7 +55,8 @@ enum Tool: String, CaseIterable {
 
 struct Panel: View {
     @ObservedObject var app: Tiroir
-    static let size = CGSize(width: 586, height: 474)
+    @State private var noteReminderTitle: String?
+    static let size = CGSize(width: 586, height: 492)
 
     var body: some View {
         HStack(spacing: 0) {
@@ -90,7 +91,25 @@ struct Panel: View {
                         }
                     }
             }
-            .padding(ToolLayout.inset)
+            .padding(.horizontal, ToolLayout.inset)
+            .padding(.top, 14)
+            .padding(.bottom, 8)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    Divider()
+                    HStack {
+                        if app.visible { StatsView() }
+                        Spacer()
+                        Button("Quitter Tiroir", systemImage: "power") { NSApp.terminate(nil) }
+                            .labelStyle(.iconOnly)
+                            .help("Quitter Tiroir (⌘Q)")
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, ToolLayout.inset)
+                    .frame(height: 34)
+                }
+            }
             .background(.background)
         }
         .frame(width: Self.size.width, height: Self.size.height)
@@ -108,8 +127,11 @@ struct Panel: View {
 
     @ViewBuilder private var toolContent: some View {
         switch app.tool {
-        case .notes: NotesView(notebook: app.notebook)
-        case .reminders: RemindersView(visible: app.visible)
+        case .notes: NotesView(notebook: app.notebook) { title in
+            noteReminderTitle = title
+            app.tool = .reminders
+        }
+        case .reminders: RemindersView(visible: app.visible, noteTitle: $noteReminderTitle)
         case .capture: CaptureView(captures: app.captures, take: app.capture)
         case .colors: ColorsView(sample: app.sample, backgroundSampleRequest: app.backgroundSampleRequest)
         case .clipboard:
@@ -151,9 +173,6 @@ private struct Sidebar: View {
                 Button("Réglages…", systemImage: "gearshape", action: app.showSettings)
                     .help("Réglages de Tiroir (⌘,)")
                 Spacer()
-                Button("Quitter Tiroir", systemImage: "power") { NSApp.terminate(nil) }
-                    .labelStyle(.iconOnly)
-                    .help("Quitter Tiroir (⌘Q)")
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)

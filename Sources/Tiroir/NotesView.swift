@@ -153,6 +153,7 @@ final class Notebook: ObservableObject {
 
 struct NotesView: View {
     @ObservedObject var notebook: Notebook
+    let createReminder: (String) -> Void
     @AppStorage("notes.selectedFile") private var selectedID = ""
     @AppStorage("notes.selected") private var legacySelection = 0
     @FocusState private var focus: Field?
@@ -226,6 +227,15 @@ struct NotesView: View {
             .labelStyle(.iconOnly)
             .disabled(page.text.isEmpty)
             .help("Copier la note")
+            .fixedSize()
+
+            let reminderTitle = Self.reminderTitle(from: page.text)
+            Button("Créer un rappel", systemImage: "checklist") {
+                if let reminderTitle { createReminder(reminderTitle) }
+            }
+            .labelStyle(.iconOnly)
+            .disabled(reminderTitle == nil)
+            .help("Créer un rappel avec la première ligne non vide")
             .fixedSize()
 
             Button("Mettre à la corbeille", systemImage: "trash") {
@@ -372,6 +382,11 @@ struct NotesView: View {
             }
         }
         return count
+    }
+
+    static func reminderTitle(from text: String) -> String? {
+        let line = text.drop(while: \.isWhitespace).prefix { !$0.isNewline }
+        return line.isEmpty ? nil : line.trimmingCharacters(in: .whitespaces)
     }
 
     private func createNote() {

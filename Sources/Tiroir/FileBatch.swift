@@ -1,18 +1,38 @@
 import Foundation
 import Combine
 
+struct ExportSize: Sendable {
+    let input: Int64?
+    let output: Int64
+
+    static func bytes(at url: URL) -> Int64? {
+        (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
+    }
+
+    static func label(for bytes: Int64) -> String {
+        bytes.formatted(.byteCount(style: .file).locale(Locale(identifier: "fr_FR")))
+    }
+
+    var change: String? {
+        guard let input else { return nil }
+        if input == output { return "Aucune réduction" }
+        if input > output { return "\(Self.label(for: input - output)) économisés" }
+        return "\(Self.label(for: output - input)) de plus"
+    }
+}
+
 @MainActor
 final class FileBatch<Item: Hashable>: ObservableObject {
     @Published private(set) var items: [Item] = []
     @Published private(set) var progress: String?
     @Published private(set) var outputs: [URL] = []
-    @Published private(set) var outputSize: String?
+    @Published private(set) var exportSize: ExportSize?
     @Published var message: String?
     private(set) var jobID: UUID?
 
     func resetResult() {
         outputs = []
-        outputSize = nil
+        exportSize = nil
         message = nil
     }
 
@@ -58,17 +78,15 @@ final class FileBatch<Item: Hashable>: ObservableObject {
 
     func update(_ text: String) { progress = text }
 
-    func finish(_ files: [URL], errors: [String] = []) async {
+    func finish(_ files: [URL], inputBytes: Int64? = nil, errors: [String] = []) async {
         if !files.isEmpty {
-            outputSize = await Task.detached {
+            exportSize = await Task.detached {
                 var total: Int64 = 0
                 for file in files {
-                    guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
-                        return nil as String?
-                    }
-                    total += Int64(size)
+                    guard let size = ExportSize.bytes(at: file) else { return nil as ExportSize? }
+                    total += size
                 }
-                return total.formatted(.byteCount(style: .file).locale(Locale(identifier: "fr_FR")))
+                return ExportSize(input: inputBytes, output: total)
             }.value
         }
         outputs = files
@@ -86,7 +104,8 @@ struct ImageSettings: Equatable, Sendable {
     var strip = true
 
     var limit: Int? { resize ? Int(dimension) : nil }
-    var valid: Bool { !resize || (1...100_000).contains(limit ?? 0) }
+    var maximumDimension: Int { format == .webp ? ImageEngine.webPMaxDimension : 100_000 }
+    var valid: Bool { !resize || (1...maximumDimension).contains(limit ?? 0) }
 }
 
 extension FileBatch where Item == URL {
@@ -103,20 +122,26 @@ extension FileBatch where Item == URL {
         run("Conversion…") { [self] in
             var results: [URL] = []
             var errors: [String] = []
+            var inputSizes: [Int64] = []
             for (index, file) in files.enumerated() {
                 update("Conversion de l’image \(index + 1) sur \(files.count)…")
                 do {
-                    let result = try await Task.detached(priority: .userInitiated) {
+                    let (result, inputSize) = try await Task.detached(priority: .userInitiated) {
                         try autoreleasepool {
-                            try ImageEngine.convert(file, to: directory, format: settings.format,
-                                                    maxDimension: settings.limit, quality: settings.quality,
-                                                    stripMetadata: settings.strip)
+                            let inputSize = ExportSize.bytes(at: file)
+                            let output = try ImageEngine.convert(
+                                file, to: directory, format: settings.format, maxDimension: settings.limit,
+                                quality: settings.quality, stripMetadata: settings.strip
+                            )
+                            return (output, inputSize)
                         }
                     }.value
                     results.append(result)
+                    if let inputSize { inputSizes.append(inputSize) }
                 } catch { errors.append(error.localizedDescription) }
             }
-            await finish(results, errors: errors)
+            let inputBytes = inputSizes.count == results.count ? inputSizes.reduce(0, +) : nil
+            await finish(results, inputBytes: inputBytes, errors: errors)
         }
     }
 }
@@ -142,11 +167,11 @@ extension FileBatch where Item == PDFPageRef {
     func export(to directory: URL, operation: PDFOperation) {
         guard !items.isEmpty else { return }
         let pages = items
-        run("Export des pages…") { [self] in
-            let files = try await Task.detached(priority: .userInitiated) {
-                try autoreleasepool { try PDFEngine.export(pages, operation: operation, to: directory) }
+        run(operation == .compress ? "Compression du PDF…" : "Export des pages…") { [self] in
+            let result = try await Task.detached(priority: .userInitiated) {
+                try autoreleasepool { try PDFEngine.exportResult(pages, operation: operation, to: directory) }
             }.value
-            await finish(files)
+            await finish(result.files, inputBytes: result.inputBytes)
         }
     }
 }

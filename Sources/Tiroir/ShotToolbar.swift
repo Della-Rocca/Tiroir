@@ -104,6 +104,8 @@ private struct ShotToolbar: ToolbarContent {
                     }
                 }
                 Divider()
+                Button("Enregistrer sous…", systemImage: "square.and.arrow.down", action: editor.saveAs)
+                    .keyboardShortcut("s", modifiers: [.command, .shift])
                 Button("Copier le texte (OCR)", systemImage: "text.viewfinder", action: editor.recognize)
                     .disabled(editor.reading)
                 Button("Ajouter à Poche", systemImage: "tray.and.arrow.down", action: editor.pocket)
