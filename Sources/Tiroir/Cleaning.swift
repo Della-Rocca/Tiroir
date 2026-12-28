@@ -16,7 +16,18 @@ final class Cleaning {
         return type == .flagsChanged && flags.rawValue & shifts == shifts
     }
 
-    func start() -> Bool {
+    enum StartResult { case started, permissionMissing, unavailable }
+
+    func begin() -> StartResult {
+        Self.attempt(trusted: AXIsProcessTrusted(), start: start)
+    }
+
+    static func attempt(trusted: Bool, start: () -> Bool) -> StartResult {
+        guard trusted else { return .permissionMissing }
+        return start() ? .started : .unavailable
+    }
+
+    private func start() -> Bool {
         guard !active, !NSScreen.screens.isEmpty else { return false }
         let types: [CGEventType] = [.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .leftMouseUp,
             .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp, .leftMouseDragged,

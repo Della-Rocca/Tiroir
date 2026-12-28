@@ -281,7 +281,11 @@ private final class RemindersStore: ObservableObject {
     }
 
     func requestAccess() async {
-        guard authorization == .notDetermined, !isRequesting else { return }
+        guard !isRequesting else { return }
+        guard EKEventStore.authorizationStatus(for: .reminder) == .notDetermined else {
+            refresh()
+            return
+        }
         isRequesting = true
         actionError = nil
         defer { isRequesting = false }

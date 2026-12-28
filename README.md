@@ -164,6 +164,8 @@ La recherche se fait sans compte GitHub. Tiroir vérifie la signature Ed25519 du
 
 Sur le Mac de publication, modifiez les deux champs de `Resources/Info.plist`. Utilisez un entier croissant pour `CFBundleVersion` (par exemple `19` après `18`) et le numéro visible pour `CFBundleShortVersionString` (par exemple `0.18.1`). Lancez `./publish.command`. Après les tests et la compilation, validez les modifications du code et les deux fichiers de `Updates/` dans le même commit. Poussez la branche `stable` sur GitHub.
 
+Pour conserver une identité macOS stable, placez le nom complet du certificat **Developer ID Application** dans `~/Library/Application Support/Tiroir/Publication/codesign-identity` sur le Mac de publication. Utilisez le même certificat à chaque compilation. Si ce fichier existe et que le certificat est indisponible, la compilation s’arrête. Sans ce fichier, la signature reste locale et les autorisations peuvent être redemandées. Le passage à une nouvelle identité peut nécessiter une nouvelle validation dans Réglages Système.
+
 La clé privée est dans `~/Library/Application Support/Tiroir/Publication/signature.key`. Conservez une sauvegarde chiffrée hors du dépôt. Sa perte empêche de signer les mises à jour pour les installations existantes.
 
 ## Développement

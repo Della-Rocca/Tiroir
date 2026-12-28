@@ -39,10 +39,10 @@ final class AccessWindow {
 
 struct AccessView: View {
     let close: () -> Void
-    @State private var screen = false
-    @State private var accessibility = false
-    @State private var reminders = EKAuthorizationStatus.notDetermined
-    @State private var notes = false
+    @State private var screen = CGPreflightScreenCaptureAccess()
+    @State private var accessibility = AXIsProcessTrusted()
+    @State private var reminders = EKEventStore.authorizationStatus(for: .reminder)
+    @State private var notes: Bool?
     @State private var requestingNotes = false
     @State private var clipboardBlocked = false
     @State private var message: String?
@@ -55,17 +55,20 @@ struct AccessView: View {
             GroupBox {
                 VStack(spacing: 10) {
                     row("Capture et OCR", "Enregistrement de l’écran", "viewfinder", screen) {
-                        if !CGRequestScreenCaptureAccess() { settings("ScreenCapture") }
+                        if !CGPreflightScreenCaptureAccess() && !CGRequestScreenCaptureAccess() { settings("ScreenCapture") }
                         refresh()
                     }
                     Divider()
                     row("Mode Nettoyage", "Accessibilité pour bloquer les touches", "keyboard", accessibility) {
+                        accessibility = AXIsProcessTrusted()
+                        guard !accessibility else { return }
                         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-                        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-                        settings("Accessibility")
+                        accessibility = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
                     }
                     Divider()
                     row("Rappels", "Afficher et modifier vos rappels", "checklist", reminders == .fullAccess) {
+                        refresh()
+                        guard reminders != .fullAccess else { return }
                         guard reminders == .notDetermined else { settings("Reminders"); return }
                         Task {
                             do {
@@ -85,7 +88,8 @@ struct AccessView: View {
                     if clipboardBlocked {
                         Divider()
                         row("Presse-papiers", "Autoriser la lecture pour l’historique", "doc.on.clipboard", false) {
-                            settings("Pasteboard")
+                            refresh()
+                            if clipboardBlocked { settings("Pasteboard") }
                         }
                     }
                 }
@@ -108,7 +112,7 @@ struct AccessView: View {
         }
     }
 
-    private func row(_ title: String, _ detail: String, _ icon: String, _ granted: Bool,
+    private func row(_ title: String, _ detail: String, _ icon: String, _ granted: Bool?,
                      action: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon).font(.title3).frame(width: 24).accessibilityHidden(true)
@@ -117,10 +121,11 @@ struct AccessView: View {
                 Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 4)
-            if granted {
+            if granted == true {
                 Label("Autorisé", systemImage: "checkmark").foregroundStyle(.secondary)
             } else {
-                Button("Autoriser", action: action).accessibilityLabel("Autoriser " + title)
+                let label = granted == nil ? "Vérifier" : "Autoriser"
+                Button(label, action: action).accessibilityLabel(label + " " + title)
             }
         }
     }
@@ -135,7 +140,12 @@ struct AccessView: View {
             clipboardBlocked = access == .ask || access == .alwaysDeny
         }
         if !requestingNotes && !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Notes").isEmpty {
-            Task { notes = await Self.notesAllowed(prompt: false) }
+            Task {
+                let allowed = await Self.notesAllowed(prompt: false)
+                if !requestingNotes { notes = allowed }
+            }
+        } else if !requestingNotes {
+            notes = nil
         }
     }
 
@@ -164,8 +174,13 @@ struct AccessView: View {
             configuration.activates = false
             do {
                 _ = try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+                let allowed = await Self.notesAllowed(prompt: false)
+                if notes == nil || allowed {
+                    notes = allowed
+                    return
+                }
                 notes = await Self.notesAllowed(prompt: true)
-                if !notes { settings("Automation") }
+                if notes == false { settings("Automation") }
             } catch {
                 message = "Impossible d’ouvrir Notes."
             }

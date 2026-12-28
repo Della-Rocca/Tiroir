@@ -205,12 +205,18 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
 
     func startCleaning() {
         guard canLaunch, !captures.reading else { return }
-        if AXIsProcessTrusted(), cleaning.start() {
+        let result = cleaning.begin()
+        if result == .started {
             hide()
             return
         }
         let alert = NSAlert()
         alert.messageText = "Le clavier reste actif"
+        if result == .unavailable {
+            alert.informativeText = "L’accès est autorisé, mais Tiroir n’a pas pu bloquer le clavier. Réessayez."
+            alert.runModal()
+            return
+        }
         alert.informativeText = "Autorisez Tiroir dans Réglages Système › Confidentialité et sécurité › Accessibilité, puis réessayez."
         alert.addButton(withTitle: "Ouvrir Accessibilité")
         alert.addButton(withTitle: "Annuler")
