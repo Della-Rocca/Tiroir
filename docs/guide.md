@@ -152,7 +152,7 @@ Dans le Finder, utilisez **⇧⌘G** pour ouvrir les dossiers suivants.
 
 ## Mises à jour
 
-[Télécharger Tiroir pour Mac Apple Silicon](https://raw.githubusercontent.com/Della-Rocca/Tiroir/stable/Updates/Tiroir.zip) (macOS 14 ou version ultérieure). Décompressez l’archive et placez Tiroir dans Applications. La distribution actuelle utilise une signature locale et ne bénéficie pas de la notarisation Apple. macOS peut bloquer le premier lancement ou redemander les autorisations après une mise à jour.
+Ouvrez le DMG téléchargé depuis GitHub et glissez `Tiroir.app` dans **Applications**. Tiroir requiert un Mac Apple Silicon sous macOS 14 ou ultérieur. La distribution utilise une signature locale sans notarisation Apple. macOS peut bloquer le premier lancement ou redemander les autorisations après une mise à jour. [Télécharger le DMG de Tiroir](https://raw.githubusercontent.com/Della-Rocca/Tiroir/stable/Updates/Tiroir.dmg)
 
 Par défaut, Tiroir vérifie la version publiée sur GitHub au premier lancement, puis toutes les 24 heures quand l’application est ouverte. Si le Mac était en veille ou Tiroir fermé, la vérification reprend au réveil ou au prochain lancement. En cas d’échec, Tiroir réessaie après une heure.
 
@@ -162,7 +162,7 @@ La recherche se fait sans compte GitHub. Tiroir vérifie la signature Ed25519 du
 
 ### Publier une version
 
-Sur le Mac de publication, modifiez les deux champs de `Resources/Info.plist`. Utilisez un entier croissant pour `CFBundleVersion` (par exemple `19` après `18`) et le numéro visible pour `CFBundleShortVersionString` (par exemple `0.18.1`). Lancez `./publish.command`. Après les tests et la compilation, validez les modifications du code et les deux fichiers de `Updates/` dans le même commit. Poussez la branche `stable` sur GitHub.
+Sur le Mac de publication, modifiez les deux champs de `Resources/Info.plist`. Utilisez un entier croissant pour `CFBundleVersion` (par exemple `19` après `18`) et le numéro visible pour `CFBundleShortVersionString` (par exemple `0.18.1`). Lancez `./publish.command` pour tester et compiler l’app signée, puis générer le DMG et les fichiers de mise à jour. Validez le code et les fichiers générés dans `Updates/` dans le même commit. Poussez la branche `stable` sur GitHub.
 
 Sur le Mac de publication, conservez le nom du certificat dans `~/Library/Application Support/Tiroir/Publication/codesign-identity` et l’expression d’identité macOS dans `codesign-requirement`, dans le même dossier. Cette expression est la partie qui suit `designated =>` dans la sortie de `codesign -d -r- Tiroir.app` sur une app signée avec le certificat choisi. Le script vérifie que la version correspond à cette identité avant de créer le ZIP. Les utilisateurs qui passent d’une version à signature ad hoc à cette identité peuvent devoir confirmer de nouveau l’accès dans Réglages Système une fois.
 
