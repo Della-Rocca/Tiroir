@@ -158,7 +158,7 @@ La recherche se fait sans compte GitHub. Tiroir vérifie la signature Ed25519 du
 
 ### Publier une version
 
-Sur le Mac de publication, augmentez `CFBundleVersion` et modifiez `CFBundleShortVersionString` dans `Resources/Info.plist`. Lancez `./publish.command`. Après les tests et la compilation, validez les modifications du code et les deux fichiers de `Updates/` dans le même commit. Poussez la branche `stable` sur GitHub.
+Sur le Mac de publication, modifiez les deux champs de `Resources/Info.plist`. Utilisez un entier croissant pour `CFBundleVersion` (par exemple `19` après `18`) et le numéro visible pour `CFBundleShortVersionString` (par exemple `0.18.1`). Lancez `./publish.command`. Après les tests et la compilation, validez les modifications du code et les deux fichiers de `Updates/` dans le même commit. Poussez la branche `stable` sur GitHub.
 
 La clé privée est dans `~/Library/Application Support/Tiroir/Publication/signature.key`. Conservez une sauvegarde chiffrée hors du dépôt. Sa perte empêche de signer les mises à jour pour les installations existantes.
 

@@ -23,14 +23,34 @@ let expected = key.publicKey.rawRepresentation.base64EncodedString()
 guard try String(contentsOf: anchor, encoding: .utf8).contains(expected) else {
     fatalError("La clé de publication ne correspond pas à cette application.")
 }
-let info = try PropertyListSerialization.propertyList(from: Data(contentsOf: URL(filePath: "Tiroir.app/Contents/Info.plist")), format: nil) as! [String:Any]
-let version = info["CFBundleShortVersionString"] as! String
-let build = Int(info["CFBundleVersion"] as! String)!
-let bytes = try Data(contentsOf: URL(filePath: "Updates/Tiroir.zip"))
+let checking = CommandLine.arguments.last == "--check"
+let plist = checking ? "Resources/Info.plist" : "Tiroir.app/Contents/Info.plist"
+let info = try PropertyListSerialization.propertyList(from: Data(contentsOf: URL(filePath: plist)), format: nil) as? [String: Any]
+struct Manifest: Decodable { let payload: Data; let signature: Data }
+struct Release: Decodable { let build: Int }
+let previous = URL(filePath: "Updates/manifest.json")
+var lastBuild = 0
+if manager.fileExists(atPath: previous.path) {
+    let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: previous))
+    guard key.publicKey.isValidSignature(manifest.signature, for: manifest.payload) else {
+        print("Signature du manifeste précédent invalide. Publication annulée.")
+        exit(1)
+    }
+    lastBuild = try JSONDecoder().decode(Release.self, from: manifest.payload).build
+}
+guard let version = info?["CFBundleShortVersionString"] as? String, !version.isEmpty,
+      let raw = info?["CFBundleVersion"] as? String,
+      let build = Int(raw), String(build) == raw, build > lastBuild else {
+    print("Publication annulée. Dans Resources/Info.plist, indiquez une version et un CFBundleVersion entier supérieur à \(lastBuild), par exemple \(lastBuild + 1).")
+    exit(1)
+}
+if checking { exit(0) }
+let output = URL(filePath: CommandLine.arguments.dropFirst().first ?? "Updates")
+let bytes = try Data(contentsOf: output.appending(path: "Tiroir.zip"))
 let payload = try JSONSerialization.data(withJSONObject: [
     "version": version, "build": build, "digest": Data(SHA256.hash(data: bytes)).base64EncodedString()
 ], options: .sortedKeys)
 let envelope = ["payload": payload.base64EncodedString(), "signature": try key.signature(for: payload).base64EncodedString()]
 try JSONSerialization.data(withJSONObject: envelope, options: [.prettyPrinted, .sortedKeys])
-    .write(to: URL(filePath: "Updates/manifest.json"), options: .atomic)
+    .write(to: output.appending(path: "manifest.json"), options: .atomic)
 print("Tiroir \(version) (\(build))")
