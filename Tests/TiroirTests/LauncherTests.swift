@@ -30,7 +30,7 @@ struct LauncherTests {
 
     @Test func everyActionHasAnIndependentIDAndSymbol() {
         let actions = LaunchAction.all
-        #expect(actions.count == 16)
+        #expect(actions.count == 17)
         #expect(Set(actions.map(\.id)).count == actions.count)
         #expect(Set(actions.map(\.title)).count == actions.count)
         #expect(LaunchAction.open(.clipboard).id == "open.clipboard")

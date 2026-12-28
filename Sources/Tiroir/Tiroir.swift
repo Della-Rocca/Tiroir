@@ -16,10 +16,13 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     private let popover = NSPopover()
     private lazy var tools = ToolController(app: self)
     private var fallback: NSPanel?
+    private weak var panelAnchor: NSView?
+    @Published private(set) var presentation: PanelPresentation = .standard
     private var panelWindow: NSWindow? { tools.view.window }
     let preferences: MenuPreferences
     let shortcuts: GlobalShortcuts
     private lazy var menuBar = MenuBar(app: self)
+    let menuSection: MenuSection
     private let updater: AppUpdater
     private var settings: SettingsWindow?
     private let sampler: NSColorSampler
@@ -27,7 +30,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     let notebook: Notebook
     let captures = Captures()
     let clipboard: ClipboardHistory
-    let caffeine = Caffeine()
+    let caffeine: Caffeine
     private let cleaning = Cleaning()
     let pocket: Pocket
     lazy var shelf = PocketShelf(pocket: pocket)
@@ -56,6 +59,8 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     init(notebook: Notebook, clipboard: ClipboardHistory? = nil, defaults: UserDefaults = .standard,
          sampler: NSColorSampler = NSColorSampler(), pocket: Pocket? = nil) {
         updater = AppUpdater(defaults: defaults)
+        caffeine = Caffeine(defaults: defaults)
+        menuSection = MenuSection(defaults: defaults)
         self.pocket = pocket ?? Pocket()
         imageSettings = ImageSettings(
             format: defaults.string(forKey: "images.format").flatMap(ImageFormat.init(rawValue:)) ?? .webp,
@@ -78,6 +83,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
             self.pocket.add([try self.pocket.makeImage(png)])
         }
         _ = menuBar
+        shelf.willPresent = { [weak self] in self?.menuBar.strip?.dismiss() }
         shelf.anchor = { [weak self] screen in self?.menuBar.shelfAnchor(on: screen) }
         shelf.prefersPanel = { [weak self] in
             guard let self else { return false }
@@ -96,16 +102,18 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        DispatchQueue.main.async { [weak self] in self?.openTool(.dashboard, at: self?.menuBar.button) }
+        DispatchQueue.main.async { [weak self] in self?.openPanel(.dashboard, at: self?.menuBar.button) }
         return true
     }
 
     private var canLaunch: Bool { !cleaning.active && !usingScreen && !choosing && NSApp.modalWindow == nil }
+    var canShowStrip: Bool { canLaunch && !visible && !dragging && !shelf.isVisible && !captures.reading }
 
     func perform(_ action: LaunchAction) {
         guard canLaunch else { return }
         switch action {
-        case .open(let target): openTool(target, at: menuBar.button, toggle: true)
+        case .open(.capture): showCaptureMenu(at: menuBar.button)
+        case .open(let target): openPanel(target, at: menuBar.button, toggle: true)
         case .capture(let mode):
             capture(mode)
         case .sample:
@@ -117,36 +125,43 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
 
     @objc func showSettings() {
         guard canLaunch else { return }
+        menuBar.strip?.dismiss()
         if visible && !pinned { hide() }
         if settings == nil { settings = SettingsWindow(updater: updater, preferences: preferences, shortcuts: shortcuts, notebook: notebook, clipboard: clipboard) }
         settings?.present()
     }
 
-    func openTool(_ target: Tool, at anchor: NSView?, toggle: Bool = false) {
+    func openPanel(_ target: Tool, at anchor: NSView?, standalone: Bool = false, toggle: Bool = false) {
         guard canLaunch else { return }
-        if target == .capture {
-            hide()
-            let menu = NSMenu(title: target.menuTitle)
-            for mode in CaptureMode.allCases {
-                let item = menu.addItem(withTitle: LaunchAction.capture(mode).title,
-                                        action: #selector(selectCapture(_:)), keyEquivalent: "")
-                item.image = NSImage(systemSymbolName: mode.symbol, accessibilityDescription: nil)
-                item.target = self
-                item.representedObject = mode.rawValue
-            }
-            if let anchor, MenuBar.onScreen(anchor) {
-                menu.popUp(positioning: nil, at: NSPoint(x: 0, y: anchor.bounds.minY), in: anchor)
-            } else {
-                menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-            }
-            return
-        }
-        if toggle && visible && target == tool {
+        if toggle, visible, target == tool, panelAnchor === anchor, standalone == presentation.standalone {
             hide()
             return
         }
         tool = target
-        show(relativeTo: anchor)
+        show(relativeTo: anchor, presentation: standalone ? .compact : .standard)
+    }
+
+    func toggleSidebar() {
+        guard visible, presentation.standalone else { return }
+        presentation = presentation.showsSidebar ? .compact : .expanded
+        resizePanel()
+    }
+
+    private func showCaptureMenu(at anchor: NSView?) {
+        hide()
+        let menu = NSMenu(title: Tool.capture.menuTitle)
+        for mode in CaptureMode.allCases {
+            let item = menu.addItem(withTitle: LaunchAction.capture(mode).title,
+                                    action: #selector(selectCapture(_:)), keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: mode.symbol, accessibilityDescription: nil)
+            item.target = self
+            item.representedObject = mode.rawValue
+        }
+        if let anchor, MenuBar.onScreen(anchor) {
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: anchor.bounds.minY), in: anchor)
+        } else {
+            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
     }
 
     @objc private func selectCapture(_ sender: NSMenuItem) {
@@ -156,21 +171,38 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
 
     fileprivate func closePanel() { if visible { hide() } }
 
-    private func show() { show(relativeTo: menuBar.button) }
+    private func resizePanel() {
+        let size = presentation.size
+        if let panel = fallback {
+            // Le bord droit reste en place quand la liste apparaît à gauche.
+            var frame = panel.frameRect(forContentRect: NSRect(origin: .zero, size: size))
+            frame.origin = NSPoint(x: panel.frame.maxX - frame.width, y: panel.frame.maxY - frame.height)
+            if let screen = panel.screen {
+                frame.origin.x = max(screen.visibleFrame.minX, min(frame.minX, screen.visibleFrame.maxX - frame.width))
+            }
+            panel.setFrame(frame, display: true)
+        } else {
+            popover.contentSize = size
+        }
+    }
 
-    func show(relativeTo anchor: NSView?) {
+    private func show(relativeTo anchor: NSView?, presentation: PanelPresentation = .standard) {
         guard !usingScreen else { return }
+        menuBar.strip?.dismiss()
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
         NSApp.activate()
-        if visible, let panelWindow, panelWindow.isVisible {
+        panelAnchor = anchor
+        self.presentation = presentation
+        if let button = anchor, MenuBar.onScreen(button) {
+            fallback?.close()
+            if !popover.isShown { popover.contentViewController = tools }
+            popover.animates = !popover.isShown && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            resizePanel()
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        } else if visible, let panelWindow, panelWindow.isVisible {
+            resizePanel()
             panelWindow.makeKeyAndOrderFront(nil)
             return
-        }
-        if let button = anchor, MenuBar.onScreen(button) {
-            popover.contentViewController = tools
-            popover.contentSize = Panel.size
-            popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
         if popover.isShown {
             panelWindow?.hidesOnDeactivate = false
@@ -184,7 +216,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     }
 
     private func showDetached() {
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: Panel.size),
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: presentation.size),
                             styleMask: [.titled, .closable], backing: .buffered, defer: false)
         panel.title = "Tiroir"
         panel.delegate = self
@@ -193,6 +225,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         popover.contentViewController = nil
+        tools.view.setFrameSize(presentation.size)
         panel.contentViewController = tools
         fallback = panel
         if let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main {
@@ -226,6 +259,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     }
 
     private func hide() {
+        menuBar.strip?.dismiss()
         if popover.isShown {
             popover.animates = false
             popover.close()
@@ -257,8 +291,6 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         didHide()
         panel.contentViewController = nil
         fallback = nil
-        popover.contentViewController = tools
-        popover.contentSize = Panel.size
     }
 
     func didCopy() {
@@ -278,7 +310,8 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     }
 
     var readyForAutomaticUpdate: Bool {
-        !visible && !dragging && !caffeine.active && !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeKey })
+        !visible && menuBar.strip?.isVisible != true && !dragging && !caffeine.active
+            && !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeKey })
             && pocket.items.isEmpty && shelf.items.isEmpty && images.items.isEmpty && pdf.items.isEmpty
             && captures.last == nil && notebook.appleNotes.status != .running && readyForUpdate
     }
@@ -306,6 +339,8 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        menuBar.strip?.dismiss()
+        menuSection.uninstall()
         cleaning.stop()
         shortcuts.stop()
         caffeine.stop()
@@ -376,7 +411,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         let urls = FileDrop.read(board, for: target, pocket: pocket)
         guard !urls.isEmpty else { return false }
         send(urls, to: target)
-        if !visible { show() }
+        if !visible { show(relativeTo: menuBar.button) }
         return true
     }
 
@@ -385,6 +420,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         guard canLaunch else { return }
         usingScreen = true
         let returnToPanel = visible
+        let previousLayout = returnToPanel ? presentation : .standard
         hide()
         DispatchQueue.main.async {
             self.sampler.show { color in
@@ -394,7 +430,10 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
                         receive(color)
                     }
                     self.usingScreen = false
-                    if color != nil || returnToPanel { self.show() }
+                    if color != nil || returnToPanel {
+                        let anchor = returnToPanel ? self.panelAnchor : self.menuBar.button
+                        self.show(relativeTo: anchor, presentation: previousLayout)
+                    }
                 }
             }
         }
@@ -461,7 +500,7 @@ private final class ToolController: NSViewController {
     required init?(coder: NSCoder) { nil }
 
     override func loadView() {
-        let surface = ToolSurface(frame: NSRect(origin: .zero, size: Panel.size))
+        let surface = ToolSurface(frame: NSRect(origin: .zero, size: app.presentation.size))
         surface.owner = app
         surface.registerForDraggedTypes(FileDrop.types)
         let content = NSHostingView(rootView: Panel(app: app))

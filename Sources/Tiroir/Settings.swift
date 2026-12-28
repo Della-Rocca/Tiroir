@@ -88,9 +88,13 @@ final class SettingsWindow: NSWindowController, NSToolbarDelegate {
     }
 
     private func showPage<Page: View>(_ page: Page, in window: NSWindow) {
-        window.contentViewController = NSHostingController(rootView: page.frame(
+        let host = NSHostingController(rootView: page.frame(
             width: Self.contentSize.width, height: Self.contentSize.height
         ))
+        host.sizingOptions = []
+        host.view.frame.size = Self.contentSize
+        window.contentViewController = host
+        window.setContentSize(Self.contentSize)
     }
 }
 
@@ -175,7 +179,7 @@ private struct MenuSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             GroupBox {
-                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 10) {
+                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 7) {
                     GridRow {
                         Text("Outil").frame(maxWidth: .infinity, alignment: .leading)
                         Text("Favori").gridColumnAlignment(.center)

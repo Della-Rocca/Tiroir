@@ -11,6 +11,7 @@ enum Tool: String, CaseIterable {
     case caffeine = "Caféine"
     case images = "Images"
     case pdf = "PDF"
+    case menuBar = "Icônes"
 
     var icon: String {
         switch self {
@@ -24,6 +25,7 @@ enum Tool: String, CaseIterable {
         case .caffeine: "cup.and.saucer"
         case .images: "photo.on.rectangle"
         case .pdf: "doc.richtext"
+        case .menuBar: "menubar.rectangle"
         }
     }
 
@@ -39,8 +41,9 @@ enum Tool: String, CaseIterable {
 
     var dropTarget: Tool { self == .dashboard ? .pocket : self }
 
-    var shortcut: String {
-        String(((Self.allCases.firstIndex(of: self) ?? 0) + 1) % 10)
+    var shortcut: String? {
+        guard let index = Self.allCases.firstIndex(of: self), index < 10 else { return nil }
+        return String((index + 1) % 10)
     }
 
     static func shortcut(for event: NSEvent) -> Tool? {
@@ -49,7 +52,24 @@ enum Tool: String, CaseIterable {
         // Sur un clavier AZERTY les chiffres partagent les touches des signes de ponctuation.
         let key = event.charactersIgnoringModifiers
         let shifted = event.characters(byApplyingModifiers: .shift)
-        return allCases.first { $0.shortcut == key || $0.shortcut == shifted }
+        return allCases.first { tool in
+            guard let shortcut = tool.shortcut else { return false }
+            return shortcut == key || shortcut == shifted
+        }
+    }
+}
+
+enum PanelPresentation {
+    case standard, compact, expanded
+
+    static let sidebarWidth: CGFloat = 154
+
+    var standalone: Bool { self != .standard }
+    var showsSidebar: Bool { self != .compact }
+
+    var size: CGSize {
+        let sidebar = showsSidebar ? Self.sidebarWidth + 1 : 0
+        return CGSize(width: 431 + sidebar, height: 492)
     }
 }
 
@@ -57,7 +77,6 @@ struct Panel: View {
     @ObservedObject var app: Tiroir
     @AppStorage("notes.selectedFile") private var selectedNote = ""
     @State private var settingsOpen = false
-    static let size = CGSize(width: 586, height: 492)
 
     private var hasToolSettings: Bool {
         switch app.tool {
@@ -68,11 +87,21 @@ struct Panel: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Sidebar(app: app, preferences: app.preferences)
-                .frame(width: 154)
-            Divider()
+            if app.presentation.showsSidebar {
+                Sidebar(app: app, preferences: app.preferences)
+                    .frame(width: PanelPresentation.sidebarWidth)
+                Divider()
+            }
             VStack(alignment: .leading, spacing: ToolLayout.section) {
                 HStack {
+                    if app.presentation.standalone {
+                        let label = app.presentation.showsSidebar ? "Masquer les outils" : "Afficher les outils"
+                        Button(label, systemImage: "sidebar.left", action: app.toggleSidebar)
+                            .labelStyle(.iconOnly)
+                            .imageScale(.large)
+                            .buttonStyle(.borderless)
+                            .help(label)
+                    }
                     Text(app.tool == .dashboard ? "Tableau de bord" : app.tool.menuTitle)
                         .font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
@@ -84,7 +113,7 @@ struct Panel: View {
                         }
                         .labelStyle(.iconOnly)
                         .help(settingsOpen ? "Fermer les réglages" : "Réglages de « \(app.tool.menuTitle) »")
-                    } else if app.tool.isFileWorkspace {
+                    } else if app.tool.isFileWorkspace || app.tool == .menuBar {
                         Toggle(isOn: $app.pinned) {
                             Label("Garder ouvert", systemImage: app.pinned ? "pin.fill" : "pin")
                         }
@@ -94,7 +123,7 @@ struct Panel: View {
                     }
                 }
                 .contextMenu {
-                    if !app.tool.isFileWorkspace {
+                    if !app.tool.isFileWorkspace && app.tool != .menuBar {
                         Toggle("Garder le panneau ouvert", isOn: $app.pinned)
                     }
                 }
@@ -134,7 +163,7 @@ struct Panel: View {
             }
             .background(.background)
         }
-        .frame(width: Self.size.width, height: Self.size.height)
+        .frame(width: app.presentation.size.width, height: app.presentation.size.height)
         .environment(\.locale, Locale(identifier: "fr_FR"))
         .onChange(of: app.tool) { settingsOpen = false }
         .onChange(of: app.visible) {
@@ -155,7 +184,7 @@ struct Panel: View {
 
     @ViewBuilder private var availableTool: some View {
         switch app.tool {
-        case .images, .pdf, .dashboard, .pocket, .capture, .clipboard:
+        case .images, .pdf, .dashboard, .pocket, .capture, .clipboard, .menuBar:
             if app.visible { toolContent }
         default:
             toolContent
@@ -197,6 +226,8 @@ struct Panel: View {
             PDFToolsView(app: app, batch: app.pdf, operation: $app.pdfOperation)
         case .dashboard:
             Dashboard(app: app)
+        case .menuBar:
+            MenuSectionView(section: app.menuSection)
         }
     }
 }
@@ -235,6 +266,6 @@ private struct Sidebar: View {
     private func row(_ item: Tool) -> some View {
         Label(item == .clipboard ? item.menuTitle : item.rawValue, systemImage: item.icon)
             .tag(item)
-            .help("\(item.menuTitle) (⌘\(item.shortcut))")
+            .help(item.shortcut.map { "\(item.menuTitle) (⌘\($0))" } ?? item.menuTitle)
     }
 }

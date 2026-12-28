@@ -2,7 +2,7 @@ import AppKit
 import Combine
 
 extension Tool {
-    static let daily: [Tool] = [.notes, .reminders, .clipboard, .pocket, .caffeine]
+    static let daily: [Tool] = [.notes, .reminders, .clipboard, .pocket, .caffeine, .menuBar]
     static let creation: [Tool] = [.capture, .colors, .images, .pdf]
     static let utilities = daily + creation
 
@@ -11,6 +11,7 @@ extension Tool {
         case .capture: "Capture d’écran"
         case .colors: "Couleurs et contraste"
         case .clipboard: "Presse-papiers"
+        case .menuBar: "Barre des menus"
         default: rawValue
         }
     }
@@ -87,6 +88,7 @@ final class MenuBar: NSObject {
     private let main = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var extras: [Tool: NSStatusItem] = [:]
     private var observation: AnyCancellable?
+    private(set) var strip: ToolStrip?
     var button: NSStatusBarButton? { main.button }
 
     init(app: Tiroir) {
@@ -98,9 +100,17 @@ final class MenuBar: NSObject {
             button.action = #selector(openDirectly(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             installDrop(on: button)
+            strip = ToolStrip(button: button, preferences: app.preferences, canShow: { [weak app] in
+                app?.canShowStrip == true
+            }, open: { [weak app, weak button] tool in
+                app?.openPanel(tool, at: button)
+            })
         }
         observation = app.preferences.$icons.combineLatest(app.caffeine.$active)
             .sink { [weak self] icons, active in self?.update(icons, active: active) }
+        app.menuSection.install(main: button) { [weak app, weak button] in
+            app?.openPanel(.menuBar, at: button)
+        }
     }
 
     private func installDrop(on button: NSStatusBarButton) {
@@ -179,9 +189,9 @@ final class MenuBar: NSObject {
     @objc private func openDirectly(_ sender: NSStatusBarButton) {
         let event = NSApp.currentEvent
         if sender === button || event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
-            app.openTool(.dashboard, at: sender, toggle: true)
+            app.openPanel(.dashboard, at: sender, toggle: true)
         } else if let tool = extras.first(where: { $0.value.button === sender })?.key {
-            app.openTool(tool, at: sender, toggle: true)
+            app.openPanel(tool, at: sender, standalone: true, toggle: true)
         }
     }
 

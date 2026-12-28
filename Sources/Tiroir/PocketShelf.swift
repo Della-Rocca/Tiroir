@@ -4,6 +4,8 @@ import SwiftUI
 @MainActor
 final class PocketShelf {
     var prefersPanel: () -> Bool = { false }
+    var willPresent: (() -> Void)?
+    var isVisible: Bool { panel?.isVisible == true }
     var anchor: ((NSScreen) -> NSView?)?
     private weak var dropButton: NSStatusBarButton?
     private let pocket: Pocket
@@ -175,6 +177,7 @@ final class PocketShelf {
 
     private func present(on screen: NSScreen?) {
         guard let screen else { return }
+        if !isVisible { willPresent?() }
         if panel == nil {
             let frame = NSRect(origin: .zero, size: PocketShelfView.size)
             let panel = NSPanel(contentRect: frame,

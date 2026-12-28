@@ -1,6 +1,6 @@
 # Tiroir
 
-Neuf outils accessibles depuis la barre des menus de macOS.
+Dix outils accessibles depuis la barre des menus de macOS. Survolez l’icône de Tiroir pour choisir une mini-app ou cliquez pour ouvrir le tableau de bord.
 
 [![Télécharger Tiroir pour Mac (.dmg)](https://img.shields.io/badge/T%C3%A9l%C3%A9charger_Tiroir_(DMG)-0969DA?style=for-the-badge&logo=apple&logoColor=white)](https://raw.githubusercontent.com/Della-Rocca/Tiroir/stable/Updates/Tiroir.dmg)
 
@@ -12,7 +12,7 @@ Pour Mac Apple Silicon sous macOS 14 ou ultérieur. Ouvrez le DMG et glissez `Ti
 <tr>
 <td valign="top">
 <h3>Tableau de bord</h3>
-<p>Accédez aux actions rapides, lancez le mode Nettoyage et consultez la charge du Mac.</p>
+<p>Lancez une action rapide, relancez Caféine ou bloquez le clavier pour le nettoyer. Les compteurs du bas ouvrent Notes, le presse-papiers et Poche.</p>
 <a href="docs/captures/tableau-de-bord.png"><img src="docs/captures/tableau-de-bord.png" width="370" alt="Accueil de Tiroir et ses actions rapides"></a>
 </td>
 <td valign="top">
@@ -82,5 +82,7 @@ Pour Mac Apple Silicon sous macOS 14 ou ultérieur. Ouvrez le DMG et glissez `Ti
 </td>
 </tr>
 </table>
+
+Dans **Icônes**, activez le chevron pour masquer ou réafficher un groupe d’icônes du Mac. [Choisir les icônes à masquer](docs/guide.md#masquer-des-icônes-du-mac)
 
 [Guide d’utilisation et de développement](docs/guide.md)

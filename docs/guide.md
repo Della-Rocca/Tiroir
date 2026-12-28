@@ -2,6 +2,10 @@
 
 Ouvrez `Tiroir.app` dans le Finder. Une icône de deux tiroirs apparaît dans la barre des menus de macOS, en haut de l’écran. Cliquez dessus pour ouvrir le tableau de bord. Depuis un outil, cliquez sur **Accueil** ou sur les deux tiroirs pour y revenir. Un clic sur les tiroirs depuis l’accueil referme le panneau.
 
+Quand le panneau est fermé, survolez les deux tiroirs pour afficher les dix mini-apps. Les favoris viennent en premier. Glissez le pointeur sur la rangée et cliquez sur un outil pour l’ouvrir. Éloignez le pointeur pour refermer la rangée.
+
+<img src="captures/mini-apps.png" width="332" alt="Les dix mini-apps de Tiroir dans la barre de survol">
+
 Si la barre des menus manque de place et que l’icône est hors de vue, ouvrez à nouveau `Tiroir.app` depuis le Finder. Le panneau apparaît alors en haut à droite de l’écran.
 
 L’épingle **Garder ouvert** maintient le panneau à l’écran quand vous passez à une autre app. Pour quitter, cliquez sur le bouton d’alimentation en bas à droite du panneau ou utilisez **⌘Q**.
@@ -11,9 +15,23 @@ L’épingle **Garder ouvert** maintient le panneau à l’écran quand vous pas
 Ouvrez **Réglages…** en bas de la barre latérale. Dans **Barre des menus**, chaque outil a deux réglages indépendants.
 
 - **Favori** déplace l’outil en tête de la barre latérale. Les autres outils restent regroupés sous **Quotidien** et **Création**.
-- **Icône séparée** ajoute l’outil dans la barre du haut. Un clic ouvre ou ferme son panneau. Pour Capture, un clic affiche directement les modes de capture dans un menu. Un clic droit affiche le tableau de bord.
+- **Icône séparée** ajoute l’outil dans la barre du haut. Un clic ouvre l’outil seul, un second le referme. Un clic droit affiche le tableau de bord.
+
+Pour changer d’outil, cliquez sur une autre icône séparée ou sur **Afficher les outils** en haut à gauche du panneau. Cliquez à nouveau sur ce bouton pour replier la barre latérale. L’icône principale de Tiroir ouvre toujours l’accueil avec la barre latérale.
+
+<img src="captures/outil-seul.png" width="431" alt="Notes en mode compact avec le bouton de la barre latérale à gauche du titre">
 
 **Réinitialiser** rétablit l’ordre initial et retire les icônes séparées. Vos raccourcis restent en place.
+
+## Masquer des icônes du Mac
+
+1. Dans la barre latérale, ouvrez **Icônes** et activez **Afficher le chevron**. Un trait et un chevron apparaissent dans la barre du Mac.
+2. Maintenez **⌘** et [faites glisser les icônes](https://support.apple.com/fr-ma/guide/mac-help/mchlp1446/mac) à masquer à gauche du trait. Gardez le chevron, Tiroir et les icônes à laisser visibles à sa droite.
+3. Cliquez sur **Replier** ou sur le chevron. Le chevron orienté vers la gauche réaffiche les icônes à leur place dans la barre. Un clic droit sur le chevron rouvre **Icônes**.
+
+Le repli fonctionne sans autorisation supplémentaire. Pour voir les deux groupes dans Tiroir, autorisez l’enregistrement de l’écran. Tiroir lit les images des icônes pour cet aperçu et les garde en mémoire. L’accès **Accessibilité** permet aussi de cliquer sur une icône dans l’aperçu pour la changer de groupe. Certains éléments de macOS sont fixes.
+
+Si une nouvelle icône semble manquer, dépliez la barre et déplacez-la à droite du trait. Désactiver **Afficher le chevron** retire le trait et le chevron et rend toute la place disponible.
 
 ## Régler les outils
 
@@ -31,9 +49,13 @@ Les commandes de **Captures d’écran** lancent la sélection ou la capture dir
 
 Au premier lancement, choisissez les autorisations des outils que vous utilisez. Vous pouvez rouvrir cette fenêtre dans **Réglages > Outils > Autorisations de Tiroir**.
 
-Sur l’accueil, **Mode Nettoyage** bloque les frappes, les clics et le défilement pendant deux minutes. Appuyez simultanément sur **Maj gauche** et **Maj droite** pour quitter plus tôt. Au premier usage, autorisez Tiroir dans les réglages d’accessibilité de macOS. Évitez le bouton d’alimentation et Touch ID, qui restent sous le contrôle du Mac.
+Les quatre actions rapides lancent directement une capture de zone, une capture de fenêtre, la reconnaissance de texte ou la pipette.
 
-Les quatre boutons lancent directement une capture de zone, une capture de fenêtre, la reconnaissance de texte ou la pipette. Les lignes en dessous ouvrent Notes, Presse-papiers, Poche et Caféine. Glissez des fichiers sur l’accueil pour les ajouter à Poche.
+L’interrupteur **Caféine** relance le dernier mode utilisé avec son réglage d’écran. Au premier usage, la durée est de 30 minutes. Si le mode dépend d’une application, ouvrez-la avant de relancer Caféine. Cliquez sur le nom **Caféine** pour changer de mode. Une session liée à un export conserve votre dernier réglage.
+
+À côté de **Nettoyer le Mac**, cliquez sur **Démarrer** pour bloquer les frappes, les clics et le défilement pendant deux minutes. Appuyez simultanément sur **Maj gauche** et **Maj droite** pour quitter plus tôt. Au premier usage, autorisez Tiroir dans les réglages d’accessibilité de macOS. Évitez le bouton d’alimentation et Touch ID, qui restent sous le contrôle du Mac.
+
+En bas de l’accueil, les compteurs ouvrent **Notes**, **Presse-papiers** et **Poche**. Glissez des fichiers sur l’accueil pour les ajouter à Poche.
 
 Le bas du panneau indique la charge du processeur, la mémoire utilisée et l’espace disque libre. Les mesures se rafraîchissent uniquement quand le panneau est visible.
 
@@ -46,6 +68,7 @@ Le bas du panneau indique la charge du processeur, la mémoire utilisée et l’
 - **Presse-papiers** retrouve les textes et les images copiés sur le Mac. Vous pouvez aussi y épingler vos propres textes.
 - **Poche** garde des fichiers, des dossiers, des images et des liens à portée de main jusqu’à la fermeture de Tiroir.
 - **Caféine** empêche la mise en veille automatique du Mac pour une durée donnée ou jusqu’à la fin d’une activité.
+- **Icônes** regroupe les icônes de la barre des menus derrière un chevron.
 - **Images** convertit, redimensionne et compresse des images par lots.
 - **PDF** assemble, sépare et compresse des documents. Il permet aussi de réordonner les pages et d’extraire leurs images.
 
@@ -145,7 +168,7 @@ Dans le Finder, utilisez **⇧⌘G** pour ouvrir les dossiers suivants.
 
 - Les notes sont des fichiers texte dans `~/Library/Application Support/Tiroir/Notes/`.
 - Les textes épinglés sont conservés en clair dans `~/Library/Application Support/Tiroir/Copies/Epingles.json`. Le fichier est créé au premier épinglage. Les copies récentes sont enregistrées localement en clair dans le sous-dossier `Recents` de `Copies`, exclu des sauvegardes système.
-- macOS gère les préférences dans `~/Library/Preferences/local.tiroir.macos.plist`. Elles comprennent les raccourcis, les favoris, les icônes, les couleurs, la palette et les sélections.
+- macOS gère les préférences dans `~/Library/Preferences/local.tiroir.macos.plist`. Elles comprennent le dernier mode Caféine, les raccourcis, les favoris, les icônes, les couleurs, la palette et les sélections.
 - Les rappels sont enregistrés dans la liste choisie dans Rappels. La synchronisation dépend du compte associé à cette liste.
 - Les références du volet et de Poche restent en mémoire jusqu’à la fermeture de Tiroir. Les images déposées sans fichier sont créées dans un sous-dossier `Tiroir-…` du dossier temporaire du Mac. Le Terminal affiche son emplacement avec `echo "$TMPDIR"`.
 - Les captures restent en mémoire tant que vous les gardez ouvertes dans Tiroir. Le dossier des captures enregistrées avec ⌘S se règle dans **Outils**. Pour les autres enregistrements et exports, choisissez le dossier au moment de l’enregistrement.
@@ -186,7 +209,7 @@ Si une identité de signature locale est déjà installée, placez son nom dans 
 
 ### Interface des mini-apps
 
-Le panneau de 586 × 492 points fournit le titre, l’épingle et les marges. Dans `Sources/Tiroir/ToolComponents.swift`, `ToolLayout` définit les marges de 20 points, les intervalles de 12 points entre sections et de 8 points entre commandes, ainsi que la hauteur minimale de 40 points pour les lignes des listes.
+Le panneau mesure 586 × 492 points avec la barre latérale et 431 × 492 points sans elle. Il fournit le titre, l’épingle et les marges. Dans `Sources/Tiroir/ToolComponents.swift`, `ToolLayout` définit les marges de 20 points, les intervalles de 12 points entre sections et de 8 points entre commandes, ainsi que la hauteur minimale de 40 points pour les lignes des listes.
 
 - Commencez une mini-app par `ToolStack`. Placez les commandes courantes dans `ToolBarRow`. Pour les fichiers, gardez le nombre d’éléments à gauche et les actions à droite.
 - Utilisez `ToolAction` pour les raccourcis du tableau de bord et les modes de capture. Réservez le bouton accentué à l’action principale.

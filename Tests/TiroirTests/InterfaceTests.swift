@@ -7,7 +7,8 @@ struct InterfaceTests {
     @Test func navigationRetainsAllTenShortcuts() throws {
         let expected: [Tool] = [.notes, .reminders, .capture, .colors, .dashboard,
                                 .clipboard, .pocket, .caffeine, .images, .pdf]
-        #expect(Tool.allCases == expected)
+        #expect(Tool.allCases == expected + [.menuBar])
+        #expect(Tool.menuBar.shortcut == nil)
         for (index, tool) in expected.enumerated() {
             let digit = String((index + 1) % 10)
             #expect(tool.shortcut == digit)
@@ -21,6 +22,7 @@ struct InterfaceTests {
     }
 
     @Test func systemSymbolsAreAvailableAndAnnotationKeysAreUnique() {
+        #expect(NSImage(systemSymbolName: "sidebar.left", accessibilityDescription: nil) != nil)
         for tool in Tool.allCases {
             #expect(NSImage(systemSymbolName: tool.icon, accessibilityDescription: nil) != nil)
         }
@@ -29,6 +31,52 @@ struct InterfaceTests {
         for tool in MarkTool.allCases {
             #expect(NSImage(systemSymbolName: tool.info.icon, accessibilityDescription: nil) != nil)
         }
+    }
+
+    @Test func separateIconsOpenJustTheToolAndResetTheSidebar() throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appending(path: "Tiroir-\(UUID())")
+        let domain = "local.tiroir.test.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        let board = NSPasteboard.withUniqueName()
+        defer {
+            board.releaseGlobally()
+            defaults.removePersistentDomain(forName: domain)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let app = Tiroir(notebook: Notebook(directory: directory.appending(path: "Notes")),
+                         clipboard: ClipboardHistory(board: board, directory: directory.appending(path: "Copies"),
+                                                     defaults: defaults),
+                         defaults: defaults, pocket: Pocket(copyBoard: board))
+        // Des ancres hors écran permettent de mesurer le panneau sans déplacer les icônes du Mac.
+        let capture = NSView()
+        let pocket = NSView()
+        app.openPanel(.capture, at: capture, standalone: true, toggle: true)
+        let window = try #require(NSApp.windows.first { ($0.contentView as? ToolSurface)?.owner === app })
+        defer { window.close() }
+        let right = window.frame.maxX
+        #expect(app.presentation == .compact)
+        #expect(window.contentView?.bounds.size == CGSize(width: 431, height: 492))
+        app.toggleSidebar()
+        #expect(app.presentation == .expanded)
+        #expect(app.tool == .capture)
+        #expect(window.contentView?.bounds.size == CGSize(width: 586, height: 492))
+        #expect(window.frame.maxX == right)
+        app.tool = .pocket
+        app.toggleSidebar()
+        #expect(app.tool == .pocket)
+        #expect(app.presentation == .compact)
+        app.toggleSidebar()
+        app.openPanel(.pocket, at: pocket, standalone: true, toggle: true)
+        #expect(app.visible && app.presentation == .compact)
+        app.openPanel(.pocket, at: pocket, standalone: true, toggle: true)
+        #expect(!app.visible)
+        app.openPanel(.dashboard, at: nil, toggle: true)
+        #expect(app.visible && app.presentation == .standard)
+        app.toggleSidebar()
+        #expect(app.presentation.showsSidebar)
+        app.openPanel(.dashboard, at: nil, toggle: true)
+        #expect(!app.visible)
     }
 
     @Test func settingsToolbarKeepsTheWindowSizeOnEveryPage() async throws {
