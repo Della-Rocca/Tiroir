@@ -29,6 +29,8 @@ Les commandes de **Captures d’écran** lancent la sélection ou la capture dir
 
 ## Tableau de bord
 
+Sur l’accueil, **Nettoyage** bloque les frappes, les clics et le défilement pendant deux minutes. Appuyez simultanément sur **Maj gauche** et **Maj droite** pour quitter plus tôt. Au premier usage, autorisez Tiroir dans les réglages d’accessibilité de macOS. Évitez le bouton d’alimentation et Touch ID, qui restent sous le contrôle du Mac.
+
 Les quatre boutons lancent directement une capture de zone, une capture de fenêtre, la reconnaissance de texte ou la pipette. Les lignes en dessous ouvrent Notes, Presse-papiers, Poche et Caféine. Glissez des fichiers sur l’accueil pour les ajouter à Poche.
 
 Le bas du panneau indique la charge du processeur, la mémoire utilisée et l’espace disque libre. Les mesures se rafraîchissent uniquement quand le panneau est visible.
@@ -85,7 +87,7 @@ Après l’export, **Afficher** sélectionne les résultats dans le Finder et **
 
 ## Garder le Mac éveillé
 
-Dans **Caféine**, choisissez une durée de 15 minutes à 2 heures, un arrêt manuel ou une application ouverte. Avec **En quittant une application**, le Mac reste éveillé tant que l’app choisie tourne, même en arrière-plan. Fermer sa fenêtre peut la laisser active. Quittez cette app ou cliquez sur **Rétablir la veille automatique** dans Caféine. Cochez **Garder l’écran allumé** si nécessaire. Cliquez sur **Empêcher la veille**. Une tasse remplace les tiroirs pendant la session. Si Caféine possède sa propre icône, c’est sa tasse qui se remplit.
+Dans **Caféine**, choisissez une durée de 15 minutes à 2 heures, un arrêt manuel ou une application ouverte. Avec **En quittant une application**, le Mac reste éveillé tant que l’app choisie tourne, même en arrière-plan. Fermer sa fenêtre peut la laisser active. Quittez cette app ou cliquez sur **Rétablir la veille automatique** dans Caféine. Par défaut, **Garder l’écran allumé** est activé. Si vous décochez cette option, seul le Mac reste éveillé. Tiroir mémorise ce choix. Cliquez sur **Empêcher la veille**. Une tasse remplace les tiroirs pendant la session. Si Caféine possède sa propre icône, c’est sa tasse qui se remplit.
 
 Lors d’un export dans **Images** ou **PDF**, le bouton **Caféine** suspend la veille automatique jusqu’à la fin du traitement en cours. Vous pouvez toujours cliquer sur **Rétablir la veille automatique** dans **Caféine**. Quitter Tiroir met fin à la session.
 

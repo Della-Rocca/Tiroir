@@ -5,7 +5,13 @@ struct Dashboard: View {
 
     var body: some View {
         ToolStack {
-            Text("Actions rapides").font(.headline)
+            HStack {
+                Text("Actions rapides").font(.headline)
+                Spacer()
+                Button("Nettoyage", systemImage: "keyboard", action: app.startCleaning)
+                    .controlSize(.small)
+                    .help("Bloquer le clavier et les clics pendant deux minutes. Appuyez sur les deux touches Maj pour quitter.")
+            }
             Grid(horizontalSpacing: ToolLayout.gap, verticalSpacing: ToolLayout.gap) {
                 GridRow {
                     action("Capturer une zone", .capture(.region))
@@ -45,7 +51,7 @@ private struct Activity: View {
             Divider()
             row(.pocket, pocket.items.isEmpty ? "Déposer des fichiers" : quantity(pocket.items.count))
             Divider()
-            row(.caffeine, caffeine.active ? "Veille suspendue" : "Veille automatique")
+            row(.caffeine, caffeine.active ? (caffeine.keepsDisplayAwake ? "Écran allumé" : "Mac éveillé") : "Veille automatique")
         }
     }
 

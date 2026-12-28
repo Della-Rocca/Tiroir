@@ -28,6 +28,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     let captures = Captures()
     let clipboard: ClipboardHistory
     let caffeine = Caffeine()
+    private let cleaning = Cleaning()
     let pocket: Pocket
     lazy var shelf = PocketShelf(pocket: pocket)
     let images = FileBatch<URL>()
@@ -98,7 +99,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         return true
     }
 
-    private var canLaunch: Bool { !usingScreen && !choosing && NSApp.modalWindow == nil }
+    private var canLaunch: Bool { !cleaning.active && !usingScreen && !choosing && NSApp.modalWindow == nil }
 
     func perform(_ action: LaunchAction) {
         guard canLaunch else { return }
@@ -201,6 +202,23 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         panel.makeKeyAndOrderFront(nil)
     }
 
+    func startCleaning() {
+        guard canLaunch, !captures.reading else { return }
+        if AXIsProcessTrusted(), cleaning.start() {
+            hide()
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "Le clavier reste actif"
+        alert.informativeText = "Autorisez Tiroir dans Réglages Système › Confidentialité et sécurité › Accessibilité, puis réessayez."
+        alert.addButton(withTitle: "Ouvrir Accessibilité")
+        alert.addButton(withTitle: "Annuler")
+        if alert.runModal() == .alertFirstButtonReturn,
+           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
     private func hide() {
         if popover.isShown {
             popover.animates = false
@@ -282,6 +300,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        cleaning.stop()
         shortcuts.stop()
         caffeine.stop()
         shelf.stop()

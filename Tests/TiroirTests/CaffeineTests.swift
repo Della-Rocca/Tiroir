@@ -29,6 +29,19 @@ struct CaffeineTests {
         #expect(try assertionTypes().isEmpty)
     }
 
+    @Test func changingDisplayDoesNotEndSession() throws {
+        let caffeine = Caffeine()
+        caffeine.start(.duration(.seconds(300)), keepDisplayAwake: false)
+        defer { caffeine.stop() }
+        caffeine.setDisplayAwake(true)
+        caffeine.setDisplayAwake(true)
+        #expect(try assertionTypes() == [system, display])
+        caffeine.setDisplayAwake(false)
+        #expect(try assertionTypes() == [system])
+        #expect(caffeine.active)
+        #expect(caffeine.remainingSeconds != nil)
+    }
+
     @Test func shortDurationCountsDownWithoutPublishingAndReleasesSystemAssertion() async throws {
         let caffeine = Caffeine()
         caffeine.start(.duration(.milliseconds(1200)), keepDisplayAwake: false)

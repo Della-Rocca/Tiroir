@@ -110,9 +110,25 @@ final class Caffeine: ObservableObject {
         active = true
     }
 
+    func setDisplayAwake(_ enabled: Bool) {
+        guard active, enabled != keepsDisplayAwake else { return }
+        if enabled {
+            guard let display = IdleSleepAssertion(type: "PreventUserIdleDisplaySleep") else {
+                error = "Impossible de garder l’écran allumé. Réessayez."
+                return
+            }
+            assertions.append(display)
+        } else {
+            assertions.removeLast()
+        }
+        error = nil
+        keepsDisplayAwake = enabled
+    }
+
     func stop() {
         monitor?.cancel()
         monitor = nil
+        error = nil
         assertions.removeAll()
         deadline = nil
         applicationName = nil
@@ -155,7 +171,7 @@ struct CaffeineView: View {
     let visible: Bool
     @State private var mode: Mode = .duration
     @State private var minutes = 30
-    @State private var keepsDisplayAwake = false
+    @AppStorage("caffeine.keepDisplayAwake") private var keepsDisplayAwake = true
     @State private var applications: [NSRunningApplication] = []
     @State private var appPID: pid_t?
 
@@ -185,7 +201,7 @@ struct CaffeineView: View {
 
             Spacer(minLength: 0)
 
-            if let error = caffeine.error, !caffeine.active {
+            if let error = caffeine.error {
                 Text(error)
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -303,9 +319,16 @@ struct CaffeineView: View {
                 } else {
                     Text("Jusqu’à l’arrêt manuel")
                 }
-                if caffeine.keepsDisplayAwake {
-                    Label("Écran maintenu allumé", systemImage: "display")
-                        .foregroundStyle(.secondary)
+                Toggle("Garder l’écran allumé", isOn: Binding(
+                    get: { caffeine.keepsDisplayAwake },
+                    set: { enabled in
+                        caffeine.setDisplayAwake(enabled)
+                        if !caffeine.untilExportEnds { keepsDisplayAwake = caffeine.keepsDisplayAwake }
+                    }
+                ))
+                .toggleStyle(.switch)
+                if !caffeine.keepsDisplayAwake {
+                    Text("L’écran peut s’éteindre. Le Mac reste éveillé.").toolHint()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
