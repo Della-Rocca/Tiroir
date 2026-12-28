@@ -1,7 +1,7 @@
 import AppKit
 
 enum NoteFormat {
-    static let body = NSFont.systemFont(ofSize: 14)
+    static let body = NSFont.systemFont(ofSize: 15)
     static let title = NSFont.boldSystemFont(ofSize: 22)
     static let base: [NSAttributedString.Key: Any] = [.font: body, .foregroundColor: NSColor.labelColor]
     private static let attribute = "local.tiroir.note.rtf"
@@ -38,6 +38,7 @@ enum NoteFormat {
         guard rename(temp.path, file.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
     }
 
+    @MainActor
     static func load(_ file: URL, text: String) -> NSAttributedString? {
         let size = getxattr(file.path, attribute, nil, 0, 0, 0)
         guard size > 0 else { return nil }
@@ -45,7 +46,15 @@ enum NoteFormat {
         guard data.withUnsafeMutableBytes({ getxattr(file.path, attribute, $0.baseAddress, size, 0, 0) }) == size,
               let value = NSMutableAttributedString(rtf: data, documentAttributes: nil),
               value.string == text else { return nil }
-        value.addAttribute(.foregroundColor, value: NSColor.labelColor, range: NSRange(location: 0, length: value.length))
+        let range = NSRange(location: 0, length: value.length)
+        // Les notes enrichies conservent la taille du corps dans leur RTF.
+        value.enumerateAttribute(.font, in: range) { attribute, span, _ in
+            if let font = attribute as? NSFont, font.pointSize == 14 {
+                let resized = NSFontManager.shared.convert(font, toSize: body.pointSize)
+                value.addAttribute(.font, value: resized, range: span)
+            }
+        }
+        value.addAttribute(.foregroundColor, value: NSColor.labelColor, range: range)
         return value
     }
 

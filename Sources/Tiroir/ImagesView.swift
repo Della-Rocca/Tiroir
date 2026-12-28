@@ -64,18 +64,24 @@ struct ImagesView: View {
     }
 
     private var options: some View {
-        VStack(spacing: 9) {
-            Picker("Format de sortie", selection: $settings.format) {
-                ForEach(ImageFormat.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        VStack(spacing: ToolLayout.gap) {
+            HStack(spacing: ToolLayout.gap) {
+                optionLabel("Format")
+                Picker("Format de sortie", selection: $settings.format) {
+                    ForEach(ImageFormat.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .pickerStyle(.segmented).labelsHidden()
             if settings.format != .png {
-                HStack {
-                    Text("Qualité")
+                HStack(spacing: ToolLayout.gap) {
+                    optionLabel("Qualité")
                     Slider(value: $settings.quality, in: 0.05...1, step: 0.01)
                         .accessibilityLabel("Qualité de compression")
-                    Text("\(Int((settings.quality * 100).rounded())) %").monospacedDigit()
-                        .frame(width: 50, alignment: .trailing)
+                        .accessibilityValue("\(qualityPercent) %")
+                    Text("\(qualityPercent) %").monospacedDigit()
+                        .frame(width: 44, alignment: .trailing)
+                        .accessibilityHidden(true)
                 }
             }
             HStack {
@@ -107,6 +113,15 @@ struct ImagesView: View {
             Toggle("Supprimer les métadonnées", isOn: $settings.strip)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .controlSize(.small)
+        .controlSize(.regular)
+    }
+
+    private var qualityPercent: Int { Int((settings.quality * 100).rounded()) }
+
+    private func optionLabel(_ label: String) -> some View {
+        Text(label)
+            .fixedSize()
+            .frame(width: 53, alignment: .leading)
+            .accessibilityHidden(true)
     }
 }

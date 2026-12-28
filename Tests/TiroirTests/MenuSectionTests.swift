@@ -76,3 +76,32 @@ struct MenuSectionTests {
         }
     }
 }
+
+extension MenuSectionTests {
+    @Test func genericIconsDoNotInheritTheHiddenStateOfAnotherWindow() {
+        let owner = "com.apple.controlcenter"
+        let first = MenuIcon.identity(owner: owner, name: "Item-0", id: 15, duplicate: true)
+        let second = MenuIcon.identity(owner: owner, name: "Item-0", id: 16, duplicate: false)
+        #expect(first != second)
+        #expect(second == MenuIcon.identity(owner: owner, name: "Item-0", id: 16, duplicate: true))
+        #expect(MenuIcon.identity(owner: owner, name: "WiFi", id: 17, duplicate: false)
+                == MenuIcon.identity(owner: owner, name: "WiFi", id: 25, duplicate: false))
+    }
+
+    @Test func threeGroupsRespectTheRealSideOfTheChevron() {
+        let layout = MenuBarLayout(screen: screen, divider: item(-300), chevron: item(-268), main: item(-236))
+        func icon(_ hidden: Bool) -> MenuIcon {
+            MenuIcon(id: 1, key: "external", frame: item(hidden ? -360 : -180), title: "Test",
+                     image: NSImage(size: .init(width: 32, height: 24)), hiddenWhenCollapsed: hidden, movable: true)
+        }
+        #expect(icon(false).group(hiddenKeys: []) == .visible)
+        #expect(icon(false).group(hiddenKeys: ["external"]) == .visible)
+        #expect(icon(true).group(hiddenKeys: []) == .mini)
+        #expect(icon(true).group(hiddenKeys: ["external"]) == .hidden)
+        #expect(layout.destination(for: icon(false).frame, movingRight: false).x < layout.divider.minX)
+        #expect(layout.destination(for: icon(true).frame, movingRight: true).x > layout.divider.maxX)
+        #expect(MenuIcon.label(for: "Item-0", owner: "Autre app", index: 4) == "Autre app")
+        #expect(MenuIcon.label(for: "WiFi", owner: nil, index: 1) == "Wi-Fi")
+        #expect(MenuIcon.label(for: "Tiroir.colors", owner: nil, index: 1) == Tool.colors.menuTitle)
+    }
+}

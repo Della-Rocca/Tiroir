@@ -16,8 +16,12 @@ struct ColorsView: View {
     @State private var showDetails = false
     @FocusState private var focused: Role?
 
-    private enum Role: Hashable {
+    enum Role: Hashable {
         case text, background
+
+        static func target(for flags: NSEvent.ModifierFlags) -> Self {
+            flags.contains(.shift) ? .background : .text
+        }
 
         var title: String { self == .text ? "Texte" : "Fond" }
         var target: String { self == .text ? "du texte" : "du fond" }

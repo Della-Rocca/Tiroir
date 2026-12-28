@@ -4,6 +4,27 @@ import Testing
 
 @MainActor
 struct NoteFormatTests {
+    @Test func legacyRichNoteUsesTheLargerBodyFontAndKeepsFormatting() throws {
+        _ = NSApplication.shared
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appending(path: "Note 1.txt")
+        let content = NSMutableAttributedString(string: "Titre\n", attributes: [.font: NoteFormat.title])
+        content.append(NSAttributedString(string: "Relevé", attributes: [.font: NSFont.boldSystemFont(ofSize: 14)]))
+        try NoteFormat.save(content, text: content.string, to: file)
+
+        let book = Notebook(directory: directory)
+        let page = try #require(book.pages.first)
+        let rich = try #require(page.rich)
+        let title = try #require(rich.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)
+        let body = try #require(rich.attribute(.font, at: 6, effectiveRange: nil) as? NSFont)
+        #expect(title.pointSize == NoteFormat.title.pointSize)
+        #expect(body.pointSize == 15)
+        #expect(NSFontManager.shared.traits(of: body).contains(.boldFontMask))
+        #expect(page.html == NoteFormat.html(content))
+    }
+
     @Test func pasteUsesNoteFontAndKeepsEmphasis() throws {
         _ = NSApplication.shared
         let board = NSPasteboard.withUniqueName()

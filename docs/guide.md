@@ -10,12 +10,14 @@ Si la barre des menus manque de place et que l’icône est hors de vue, ouvrez 
 
 L’épingle **Garder ouvert** maintient le panneau à l’écran quand vous passez à une autre app. Pour quitter, cliquez sur le bouton d’alimentation en bas à droite du panneau ou utilisez **⌘Q**.
 
+Pour lancer Tiroir au démarrage du Mac, ouvrez **Réglages… > Outils** et activez **Lancer Tiroir à l’ouverture de session**. Si macOS demande une confirmation, suivez le lien vers les réglages d’ouverture.
+
 ## Personnaliser la barre des menus
 
 Ouvrez **Réglages…** en bas de la barre latérale. Dans **Barre des menus**, chaque outil a deux réglages indépendants.
 
 - **Favori** déplace l’outil en tête de la barre latérale. Les autres outils restent regroupés sous **Quotidien** et **Création**.
-- **Icône séparée** ajoute l’outil dans la barre du haut. Un clic ouvre l’outil seul, un second le referme. Un clic droit affiche le tableau de bord.
+- **Icône séparée** ajoute l’outil dans la barre du haut. Un clic ouvre l’outil seul, un second le referme. La pipette lance directement la sélection de couleur. Un clic droit affiche le tableau de bord.
 
 Pour changer d’outil, cliquez sur une autre icône séparée ou sur **Afficher les outils** en haut à gauche du panneau. Cliquez à nouveau sur ce bouton pour replier la barre latérale. L’icône principale de Tiroir ouvre toujours l’accueil avec la barre latérale.
 
@@ -25,13 +27,19 @@ Pour changer d’outil, cliquez sur une autre icône séparée ou sur **Afficher
 
 ## Masquer des icônes du Mac
 
-1. Dans la barre latérale, ouvrez **Icônes** et activez **Afficher le chevron**. Un trait et un chevron apparaissent dans la barre du Mac.
-2. Maintenez **⌘** et [faites glisser les icônes](https://support.apple.com/fr-ma/guide/mac-help/mchlp1446/mac) à masquer à gauche du trait. Gardez le chevron, Tiroir et les icônes à laisser visibles à sa droite.
-3. Cliquez sur **Replier** ou sur le chevron. Le chevron orienté vers la gauche réaffiche les icônes à leur place dans la barre. Un clic droit sur le chevron rouvre **Icônes**.
+Dans **Icônes**, activez **Afficher le chevron**. Autorisez l’enregistrement de l’écran pour afficher les icônes de la barre des menus, y compris celles des autres apps. Les aperçus restent en mémoire. **Autoriser le déplacement…** ouvre la demande d’accès à l’accessibilité de macOS.
 
-Le repli fonctionne sans autorisation supplémentaire. Pour voir les deux groupes dans Tiroir, autorisez l’enregistrement de l’écran. Tiroir lit les images des icônes pour cet aperçu et les garde en mémoire. L’accès **Accessibilité** permet aussi de cliquer sur une icône dans l’aperçu pour la changer de groupe. Certains éléments de macOS sont fixes.
+Glissez une icône dans le groupe voulu, ou cliquez sur l’icône puis sur **Placer ici**.
 
-Si une nouvelle icône semble manquer, dépliez la barre et déplacez-la à droite du trait. Désactiver **Afficher le chevron** retire le trait et le chevron et rend toute la place disponible.
+- **Barre des menus** garde l’icône en haut de l’écran.
+- **Mini-barre** affiche l’icône dans une rangée sous le chevron.
+- **Masquées** retire l’icône des deux barres. Elle reste accessible dans l’éditeur de groupes.
+
+Cliquez sur **Replier**, puis sur le chevron pour ouvrir la mini-barre. Sélectionnez une icône pour ouvrir son menu. Les icônes des autres apps peuvent réapparaître brièvement dans la barre du Mac pendant cette action. Un clic droit sur le chevron rouvre les groupes. **Option + clic** déplie la barre du Mac.
+
+Les éléments marqués d’un cadenas sont fixes. Certaines apps fournissent à macOS un nom générique identique. Pour ces icônes, il peut être nécessaire de choisir à nouveau **Masquées** après un redémarrage. Si une icône a changé, cliquez sur **Actualiser**.
+
+Sans accès à l’accessibilité, maintenez **⌘** et glissez les icônes dans la barre du Mac, à gauche du chevron pour les replier. Gardez Tiroir à droite du chevron. Sans aperçu, le chevron replie et déplie directement la barre du Mac. Désactiver **Afficher le chevron** rend la place aux icônes.
 
 ## Régler les outils
 
@@ -62,9 +70,9 @@ Le bas du panneau indique la charge du processeur, la mémoire utilisée et l’
 ## Outils
 
 - **Notes** s’ouvre sur une note vide à la première utilisation. Chaque pastille porte le numéro de la note dans la rangée. La note active prend la couleur d’accent du Mac. Les notes se renumérotent après une suppression, sans changer de nom sur le disque. Cliquez sur une pastille pour changer de note, sur **+** pour en ajouter une ou sur la corbeille pour supprimer la note active. Si vous supprimez la dernière note, vous retrouvez une page vide. La corbeille du Mac permet de récupérer une note supprimée. Les anciens fichiers numérotés restent accessibles. Les fichiers sont enregistrés automatiquement dans `~/Library/Application Support/Tiroir/Notes/`. Quittez Tiroir avant de les modifier dans un autre éditeur.
-- **Rappels** affiche les rappels à terminer dans la liste choisie. Cliquez sur **Autoriser l’accès** pour connecter l’app Rappels du Mac. Pour retrouver les rappels sur iPhone, choisissez une liste iCloud du même compte, avec Rappels activé sur les deux appareils. Cliquez au milieu de la liste vide ou sous le dernier rappel, saisissez son titre puis appuyez sur Entrée. **Date** ajoute une échéance et **Heure** active une alerte.
+- **Rappels** affiche les rappels à terminer dans la liste choisie. Cliquez sur **Autoriser l’accès** pour connecter l’app Rappels du Mac. Pour retrouver les rappels sur iPhone, choisissez une liste iCloud du même compte, avec Rappels activé sur les deux appareils. Choisissez la liste en haut du panneau. Saisissez le titre dans **Nouveau rappel**, cochez **Date** pour préciser l’échéance et **Heure** pour ajouter une alerte. Cliquez sur **Ajouter** ou appuyez sur Entrée. Cochez un rappel pour le terminer et le retirer de la liste.
 - **Capture** propose une zone, une fenêtre, l’écran principal, la reconnaissance de texte et la capture défilante. Les captures d’image s’ouvrent dans l’éditeur. Cliquez sur **Rouvrir la dernière capture** pour y revenir. macOS peut demander l’autorisation d’enregistrer l’écran.
-- **Couleurs** compare la couleur du texte et du fond. Saisissez les codes HEX ou utilisez les pipettes. **⌘⇧B** prélève la couleur du fond. Cliquez sur un échantillon pour régler la teinte, la saturation ou la luminosité, ou pour corriger le contraste à 4,5:1. **Détails WCAG** affiche les résultats AA et AAA. Le menu **Palette** enregistre et restaure les paires.
+- **Couleurs** compare la couleur du texte et du fond. Saisissez les codes HEX ou utilisez les pipettes. Dans la barre des menus du Mac, cliquez sur la pipette pour prélever la couleur du texte. Maintenez **Maj** en cliquant pour prélever celle du fond. Le panneau reste fermé. **⌘⇧B** prélève la couleur du fond. Cliquez sur un échantillon pour régler la teinte, la saturation ou la luminosité, ou pour corriger le contraste à 4,5:1. **Détails WCAG** affiche les résultats AA et AAA. Le menu **Palette** enregistre et restaure les paires.
 - **Presse-papiers** retrouve les textes et les images copiés sur le Mac. Vous pouvez aussi y épingler vos propres textes.
 - **Poche** garde des fichiers, des dossiers, des images et des liens à portée de main jusqu’à la fermeture de Tiroir.
 - **Caféine** empêche la mise en veille automatique du Mac pour une durée donnée ou jusqu’à la fin d’une activité.
@@ -80,15 +88,19 @@ Dans une note, utilisez **Aa** pour transformer un paragraphe en titre ou reveni
 
 Dans **Notes** de Tiroir, cliquez sur la roue dentée et activez **Synchroniser avec Notes iCloud**, puis autorisez Tiroir à contrôler Notes. **Ouvrir le dossier Tiroir** affiche ce dossier dans l’app Notes du Mac. Sur iPhone, choisissez **Notes > Dossiers > iCloud > Tiroir**. La vue **Tout iCloud** regroupe les notes de tous les dossiers. Activez [Notes iCloud sur vos appareils](https://support.apple.com/fr-fr/guide/icloud/-mm8685520792/icloud) avec le même compte Apple.
 
-À l’activation, Tiroir copie les notes locales non vides et importe le texte des notes accessibles de ce dossier. La synchronisation reprend à l’ouverture de Notes dans Tiroir, après une modification locale et toutes les 45 secondes pendant la consultation. Utilisez **Synchroniser maintenant** pour la relancer. Tiroir envoie les styles et les tableaux en HTML. Notes peut adapter ce rendu. Pour modifier un tableau natif ou consulter les pièces jointes, choisissez **Ouvrir la note dans Notes** dans les réglages de l’outil, une fois la note synchronisée.
+À l’activation, Tiroir copie les notes locales non vides et importe le texte des notes accessibles de ce dossier. Quand vous quittez l’outil Notes ou fermez le panneau, Tiroir enregistre les changements locaux et lance une synchronisation si elle est activée. La synchronisation s’exécute aussi à l’ouverture de Notes, après une modification locale et toutes les 45 secondes pendant la consultation. Utilisez **Synchroniser maintenant** pour la relancer. Tiroir envoie les styles et les tableaux en HTML. Notes peut adapter ce rendu. Pour modifier un tableau natif ou consulter les pièces jointes, choisissez **Ouvrir la note dans Notes** dans les réglages de l’outil, une fois la note synchronisée.
 
 Tiroir garde les pièces jointes dans Notes. Si une note existe déjà dans Notes ou si les deux versions ont changé, modifier sa copie locale peut créer une seconde note pour préserver l’original. Les suppressions restent propres à chaque app. Désactiver la synchronisation conserve les copies des deux côtés.
 
 ## Passer des fichiers d’une app à l’autre
 
-Commencez à faire glisser un fichier ou un dossier depuis le Finder. Le volet apparaît sous l’icône de Tiroir. Si vous survolez l’icône séparée de Poche, le volet se place sous celle-ci. Relâchez les éléments dans ce volet pour les y laisser. Si vous les déposez ailleurs, le volet vide disparaît. Vous pouvez aussi déposer un fichier, une image ou un lien sur l’icône de Tiroir ou sur celle de Poche.
+Le **Volet de dépôt** a sa propre icône dans la barre des menus, un bac avec une flèche vers le bas. Cliquez dessus pour ouvrir ou fermer le volet. Le bac se remplit quand le volet contient des éléments. Pour masquer cette icône, désactivez **Icône séparée** sur la ligne **Volet de dépôt** dans **Réglages… > Barre des menus**.
 
-Déplacez le volet avec la poignée du haut. Faites glisser la pile vers une autre app pour y déposer tout le lot, ou glissez une seule ligne de la liste. La croix d’une ligne retire cet élément. La croix du haut masque le volet et conserve son contenu pour le prochain glisser depuis le Finder. **Vers Poche** range le lot dans Poche et ferme le volet. Les originaux restent en place. Les dépôts effectués directement dans le panneau d’accueil ou dans Poche rejoignent immédiatement Poche.
+Glissez un fichier ou un dossier depuis le Finder. Le volet apparaît sous son icône ou, si elle est désactivée, sous celle de Tiroir. Relâchez les éléments dans le volet pour les y laisser. Si vous les déposez ailleurs, le volet vide disparaît. Vous pouvez aussi déposer un fichier, une image ou un lien directement sur l’icône du volet, de Tiroir ou de Poche.
+
+Déplacez le volet avec la poignée du haut. Faites glisser la pile vers une autre app pour y déposer tout le lot, ou glissez une seule ligne de la liste. La croix d’une ligne retire cet élément. La croix du haut ferme le volet et conserve son contenu.
+
+**Tout vider** retire le lot du volet et le ferme. Les fichiers d’origine et le contenu de Poche restent intacts. **Vers Poche** range le lot dans Poche et ferme le volet. Les dépôts effectués directement dans le panneau d’accueil ou dans Poche rejoignent immédiatement Poche.
 
 Pour afficher l’icône de Poche, activez **Icône séparée** dans **Réglages… > Barre des menus**. Vous pouvez aussi utiliser **Choisir des fichiers…** dans **Poche**.
 
@@ -105,10 +117,10 @@ Poche conserve les chemins des fichiers et dossiers, ainsi que les liens web. Si
 Cliquez sur l’épingle pour fermer le panneau au prochain clic extérieur. Images et PDF partagent ce réglage jusqu’à la fermeture de Tiroir. Pour les autres outils, faites un clic secondaire sur le titre du panneau pour accéder à **Garder le panneau ouvert**.
 
 - Dans **Images**, choisissez JPEG, PNG, HEIC ou WebP. Réglez la qualité pour les formats avec perte. **Limiter le grand côté** conserve les proportions sans agrandir les petites images. Les métadonnées d’origine sont supprimées par défaut. Si vous décochez cette option, seules les données compatibles avec le format choisi sont reprises. Les images animées sont exportées sous forme d’image fixe.
-- Dans **PDF**, les flèches changent l’ordre des pages. Un clic droit place une page au début ou à la fin. La croix retire la page de la sélection. Choisissez ensuite l’opération. La compression conserve le texte sélectionnable. Le gain de poids dépend du document. Pour un PDF complet déjà optimisé, Tiroir conserve la version la plus légère.
+- Dans **PDF**, déplacez les pages avec les flèches ou par glisser-déposer. Le nombre à gauche de chaque vignette indique sa position dans le résultat. Un clic droit place une page au début ou à la fin. La croix retire la page de la sélection. Choisissez ensuite l’opération. La compression conserve le texte sélectionnable. Le gain de poids dépend du document. Pour un PDF complet déjà optimisé, Tiroir conserve la version la plus légère.
 - **Extraire les images intégrées** récupère les images des pages au format JPEG ou PNG. Les dessins vectoriels et les images encodées directement dans les instructions de la page ne sont pas extraits. Les documents verrouillés et certaines restrictions d’accès empêchent le traitement.
 
-Cliquez sur **Exporter…**, puis choisissez un dossier. Les fichiers existants sont conservés. En cas de conflit, un numéro est ajouté au nom. Pour les images converties et les PDF entiers comparables, le bilan indique le poids avant et après traitement, y compris si le fichier est plus lourd. Pour un WebP, le grand côté ne peut pas dépasser 16 383 px.
+Cliquez sur **Convertir…** dans Images ou sur le bouton de l’opération choisie dans PDF, puis choisissez un dossier. Les fichiers existants sont conservés. En cas de conflit, un numéro est ajouté au nom. Pour les images converties et les PDF entiers comparables, le bilan indique le poids avant et après traitement, y compris si le fichier est plus lourd. Pour un WebP, le grand côté ne peut pas dépasser 16 383 px.
 
 Après l’export, **Afficher** sélectionne les résultats dans le Finder et **Poche** les ajoute à la liste temporaire.
 
@@ -149,9 +161,11 @@ Après une capture de zone, de fenêtre, d’écran ou de page défilante, l’�
 
 ## Copier du texte à l’écran
 
-Cliquez sur **Texte (OCR)** et tracez un rectangle autour du texte. Tiroir copie le texte complet et en affiche un extrait pendant trois secondes sous la barre des menus de l’écran utilisé. Le panneau reste fermé. L’image de la sélection est supprimée et la capture précédente reste disponible. Si aucun texte n’est détecté, le presse-papiers reste intact.
+Cliquez sur **Copier du texte (OCR)** et tracez un rectangle autour du texte. Tiroir copie le texte complet et en affiche un extrait pendant trois secondes sous la barre des menus de l’écran utilisé. Le panneau reste fermé. L’image de la sélection est supprimée et la capture précédente reste disponible. Si aucun texte n’est détecté, le presse-papiers reste intact.
 
-Pour lire une capture déjà réalisée, utilisez **OCR** dans le panneau ou **Copier le texte (OCR)** dans le menu **…** de l’éditeur. La reconnaissance tient compte du recadrage et des annotations. La reconnaissance du français et de l’anglais s’effectue sur le Mac.
+Dans **Capture**, décochez **Conserver les retours à la ligne (OCR)** pour réunir le texte sur une seule ligne. La roue dentée permet de choisir la lecture **Rapide** ou **Précise**. Utilisez la lecture précise si des mots sont mal reconnus.
+
+Pour lire une capture déjà réalisée, choisissez **Copier le texte (OCR)** dans le menu **…** de la dernière capture ou de l’éditeur. La reconnaissance tient compte du recadrage et des annotations. La reconnaissance du français et de l’anglais s’effectue sur le Mac.
 
 ## Capturer une page en défilant
 

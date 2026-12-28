@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import ServiceManagement
 import SwiftUI
 
 @MainActor
@@ -205,6 +206,15 @@ private struct MenuSettings: View {
                         }
                         .frame(minHeight: 22)
                     }
+                    GridRow {
+                        Label(PocketShelf.title, systemImage: PocketShelf.icon)
+                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                        Toggle("Afficher le volet de dépôt dans la barre des menus", isOn: $preferences.shelfIcon)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .labelsHidden()
+                    }
+                    .frame(minHeight: 22)
                 }
                 .padding(10)
             }
@@ -217,9 +227,10 @@ private struct MenuSettings: View {
                 Button("Réinitialiser") {
                     preferences.favorites = []
                     preferences.icons = []
+                    preferences.shelfIcon = false
                 }
                 .help("Retirer les favoris et les icônes séparées")
-                .disabled(preferences.favorites.isEmpty && preferences.icons.isEmpty)
+                .disabled(preferences.favorites.isEmpty && preferences.icons.isEmpty && !preferences.shelfIcon)
             }
         }
         .padding(20)
@@ -335,6 +346,8 @@ private struct ShortcutSettings: View {
 
 struct CaptureDestinationSettings: View {
     @AppStorage("capture.destination") private var destination = "downloads"
+    @AppStorage(OCRSettings.preciseKey) private var precise = false
+    @AppStorage(OCRSettings.lineBreaksKey) private var lineBreaks = true
 
     var body: some View {
         Section("Capture d’écran") {
@@ -345,6 +358,14 @@ struct CaptureDestinationSettings: View {
             }
             Text("Dans l’éditeur, ⌘S enregistre l’image dans ce dossier.")
                 .toolHint()
+        }
+        Section("Reconnaissance de texte (OCR)") {
+            Picker("Lecture", selection: $precise) {
+                Text("Rapide").tag(false)
+                Text("Précise").tag(true)
+            }
+            .pickerStyle(.segmented)
+            Toggle("Conserver les retours à la ligne", isOn: $lineBreaks)
         }
     }
 }
@@ -375,6 +396,7 @@ private struct ToolSettings: View {
     var body: some View {
         Form {
             Section {
+                LoginItemSetting()
                 Button("Autorisations de Tiroir…", systemImage: "hand.raised") {
                     AccessWindow.shared.present()
                 }
@@ -398,5 +420,43 @@ private struct ToolSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+struct LoginItemSetting: View {
+    @State private var status = SMAppService.mainApp.status
+    @State private var error: String?
+
+    var body: some View {
+        Toggle("Lancer Tiroir à l’ouverture de session", isOn: Binding(
+            get: { status == .enabled || status == .requiresApproval },
+            set: setEnabled
+        ))
+        .onAppear { refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refresh()
+        }
+        if status == .requiresApproval {
+            Button("Autoriser Tiroir dans les réglages d’ouverture…") {
+                SMAppService.openSystemSettingsLoginItems()
+            }
+        } else if let error {
+            Text(error).toolHint()
+        }
+    }
+
+    private func refresh() {
+        status = SMAppService.mainApp.status
+    }
+
+    private func setEnabled(_ enabled: Bool) {
+        error = nil
+        do {
+            if enabled { try SMAppService.mainApp.register() }
+            else { try SMAppService.mainApp.unregister() }
+        } catch {
+            self.error = "Impossible de modifier l’ouverture automatique. Vérifiez que Tiroir est installé dans Applications."
+        }
+        refresh()
     }
 }

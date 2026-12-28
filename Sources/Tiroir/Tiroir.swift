@@ -26,9 +26,10 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     private let updater: AppUpdater
     private var settings: SettingsWindow?
     private let sampler: NSColorSampler
+    private let defaults: UserDefaults
     private var usingScreen = false
     let notebook: Notebook
-    let captures = Captures()
+    let captures: Captures
     let clipboard: ClipboardHistory
     let caffeine: Caffeine
     private let cleaning = Cleaning()
@@ -38,7 +39,11 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     let pdf = FileBatch<PDFPageRef>()
     @Published var imageSettings = ImageSettings()
     @Published var pdfOperation = PDFOperation.merge
-    @Published var tool: Tool = .dashboard
+    @Published var tool: Tool = .dashboard {
+        didSet {
+            if visible, oldValue == .notes, tool != .notes { notebook.leaveNotes() }
+        }
+    }
     @Published var dragging = false
     @Published var backgroundSampleRequest = 0
     private var choosing = false
@@ -69,6 +74,8 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         )
         pdfOperation = defaults.bool(forKey: "pdf.compress") ? .compress : .merge
         self.sampler = sampler
+        self.defaults = defaults
+        captures = Captures(defaults: defaults)
         preferences = MenuPreferences(defaults: defaults)
         shortcuts = GlobalShortcuts(defaults: defaults)
         self.notebook = notebook
@@ -107,7 +114,9 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     }
 
     private var canLaunch: Bool { !cleaning.active && !usingScreen && !choosing && NSApp.modalWindow == nil }
-    var canShowStrip: Bool { canLaunch && !visible && !dragging && !shelf.isVisible && !captures.reading }
+    var canShowStrip: Bool {
+        canLaunch && !visible && !dragging && !shelf.isVisible && !captures.reading && !menuSection.isShowingStrip
+    }
 
     func perform(_ action: LaunchAction) {
         guard canLaunch else { return }
@@ -117,9 +126,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         case .capture(let mode):
             capture(mode)
         case .sample:
-            sample { color in
-                if let hex = HexColor(color) { UserDefaults.standard.set(hex.hex, forKey: "colors.textHex") }
-            }
+            sampleColor(.text, showResult: true)
         }
     }
 
@@ -145,6 +152,12 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         guard visible, presentation.standalone else { return }
         presentation = presentation.showsSidebar ? .compact : .expanded
         resizePanel()
+    }
+
+    func toggleShelf(at button: NSStatusBarButton) {
+        guard canLaunch else { return }
+        if visible && !pinned { hide() }
+        shelf.toggle(at: button)
     }
 
     private func showCaptureMenu(at anchor: NSView?) {
@@ -272,7 +285,8 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         guard visible else { return }
         visible = false
         dragging = false
-        notebook.flush()
+        if tool == .notes { notebook.leaveNotes() }
+        else { notebook.flush() }
     }
 
     func popoverWillShow(_ notification: Notification) {
@@ -310,7 +324,8 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
     }
 
     var readyForAutomaticUpdate: Bool {
-        !visible && menuBar.strip?.isVisible != true && !dragging && !caffeine.active
+        !visible && menuBar.strip?.isVisible != true && !menuSection.isShowingStrip && !menuSection.busy
+            && !dragging && !caffeine.active
             && !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeKey })
             && pocket.items.isEmpty && shelf.items.isEmpty && images.items.isEmpty && pdf.items.isEmpty
             && captures.last == nil && notebook.appleNotes.status != .running && readyForUpdate
@@ -417,6 +432,16 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
 
     // Fermer le panneau avant de déclencher les outils de sélection de macOS.
     func sample(_ receive: @escaping (NSColor) -> Void) {
+        sample(showResult: true, receive)
+    }
+
+    func sampleColor(_ role: ColorsView.Role, showResult: Bool = false) {
+        sample(showResult: showResult) { [defaults] color in
+            if let hex = HexColor(color) { defaults.set(hex.hex, forKey: role.storageKey) }
+        }
+    }
+
+    private func sample(showResult: Bool, _ receive: @escaping (NSColor) -> Void) {
         guard canLaunch else { return }
         usingScreen = true
         let returnToPanel = visible
@@ -426,11 +451,11 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
             self.sampler.show { color in
                 DispatchQueue.main.async {
                     if let color {
-                        self.tool = .colors
+                        if showResult { self.tool = .colors }
                         receive(color)
                     }
                     self.usingScreen = false
-                    if color != nil || returnToPanel {
+                    if showResult && (color != nil || returnToPanel) {
                         let anchor = returnToPanel ? self.panelAnchor : self.menuBar.button
                         self.show(relativeTo: anchor, presentation: previousLayout)
                     }
@@ -446,7 +471,7 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         captures.suspendEditors()
         hide()
         Task {
-            try? await Task.sleep(for: .milliseconds(180))
+            try? await Task.sleep(for: .milliseconds(mode == .text ? 60 : 180))
             let result = await captures.take(mode)
             usingScreen = false
             captures.restoreEditors()

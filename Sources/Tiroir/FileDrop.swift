@@ -50,7 +50,7 @@ enum FileDrop {
     }
 }
 
-// Les deux icônes et le volet acceptent le même dépôt.
+// Les icônes de Tiroir, de Poche et du volet acceptent le même dépôt.
 class ShelfDropTarget: NSView {
     weak var shelf: PocketShelf?
 

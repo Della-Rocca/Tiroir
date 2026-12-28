@@ -40,3 +40,39 @@ struct ColorsTests {
         #expect(ContrastLevel.aaa.passes(4.5, largeText: true))
     }
 }
+
+private final class TestColorSampler: NSColorSampler {
+    var selection: NSColor?
+    override func show(selectionHandler: @escaping (NSColor?) -> Void) {
+        selectionHandler(selection)
+    }
+}
+
+@Test @MainActor func pinnedSamplerUpdatesOnlyItsTargetAndNeverOpensThePanel() async throws {
+    _ = NSApplication.shared
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let domain = "local.tiroir.colors.\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    let board = NSPasteboard.withUniqueName()
+    defer {
+        defaults.removePersistentDomain(forName: domain)
+        board.releaseGlobally()
+        try? FileManager.default.removeItem(at: directory)
+    }
+    let sampler = TestColorSampler()
+    let app = Tiroir(notebook: Notebook(directory: directory.appending(path: "Notes")),
+                     clipboard: ClipboardHistory(board: board, directory: directory.appending(path: "Copies"),
+                                                 defaults: defaults),
+                     defaults: defaults, sampler: sampler, pocket: Pocket(copyBoard: board))
+    for (flags, color) in [(NSEvent.ModifierFlags(), NSColor.white), (.shift, .black), (.shift, nil)] {
+        sampler.selection = color
+        app.sampleColor(.target(for: flags))
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { DispatchQueue.main.async { continuation.resume() } }
+        }
+        #expect(!app.visible)
+        #expect(app.tool == .dashboard)
+        #expect(defaults.string(forKey: "colors.textHex") == "#FFFFFF")
+        #expect(defaults.string(forKey: "colors.backgroundHex") == (flags.contains(.shift) ? "#000000" : nil))
+    }
+}

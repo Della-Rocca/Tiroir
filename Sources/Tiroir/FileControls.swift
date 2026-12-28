@@ -15,13 +15,16 @@ struct FilePlaceholder: View {
 
 struct RemoveButton: View {
     let label: String
+    var width: CGFloat = 20
+    var height: CGFloat = 24
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Label(label, systemImage: "xmark")
                 .labelStyle(.iconOnly)
-                .frame(width: 20, height: 24)
+                .frame(width: width, height: height)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
         .help(label)
@@ -48,8 +51,10 @@ struct BatchToolbar: View {
             Text(label).foregroundStyle(.secondary)
             Spacer()
             Button("Ajouter…", systemImage: "plus", action: choose)
+                .controlSize(.regular)
             Button("Retirer tout", systemImage: "trash", action: clear)
                 .labelStyle(.iconOnly)
+                .controlSize(.regular)
                 .help("Retirer tous les fichiers de la liste")
         }
     }
@@ -178,6 +183,7 @@ struct BatchFooter<Item: Hashable>: View {
                     Spacer(minLength: 0)
                     Button(exportLabel, action: export)
                         .buttonStyle(.borderedProminent)
+                        .controlSize(.regular)
                         .disabled(!valid || batch.items.isEmpty)
                 }
             }

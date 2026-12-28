@@ -78,6 +78,8 @@ final class Captures: ObservableObject {
 
     @Published private(set) var last: Shot?
     @Published private(set) var text: String?
+    private var textIsPrecise = false
+    private let defaults: UserDefaults
     @Published var message: String?
     @Published private(set) var reading = false
     @Published private(set) var needsPermission = false
@@ -133,7 +135,8 @@ final class Captures: ObservableObject {
         return last?.png
     }
 
-    init(pasteboard: NSPasteboard = .general) {
+    init(pasteboard: NSPasteboard = .general, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         self.pasteboard = pasteboard
         self.pins = ShotPins(pasteboard: pasteboard)
     }
@@ -238,7 +241,8 @@ final class Captures: ObservableObject {
         reading = true
         defer { reading = false }
         do {
-            let result = try await Task.detached { try TextRecognition.readText(in: png) }.value
+            let settings = OCRSettings(defaults: defaults)
+            let result = settings.formatted(try await settings.read(png))
             guard !result.isEmpty else {
                 message = "Aucun texte détecté."
                 return nil
@@ -251,22 +255,25 @@ final class Captures: ObservableObject {
     }
 
     func copyText() async {
-        guard !reading, let png = exportData() else { return }
+        guard !reading, last != nil else { return }
+        let settings = OCRSettings(defaults: defaults)
         let expected = revision
         reading = true
         defer { reading = false }
         do {
-            if text == nil {
-                let result = try await Task.detached { try TextRecognition.readText(in: png) }.value
+            if text == nil || textIsPrecise != settings.precise {
+                guard let png = exportData() else { return }
+                let result = try await settings.read(png)
                 guard expected == revision else { return }
                 guard !result.isEmpty else {
                     message = "Aucun texte détecté."
                     return
                 }
                 text = result
+                textIsPrecise = settings.precise
             }
             guard let text else { return }
-            _ = copyRecognizedText(text)
+            _ = copyRecognizedText(settings.formatted(text))
         } catch {
             message = "Impossible de lire le texte de la capture."
         }
@@ -282,6 +289,7 @@ final class Captures: ObservableObject {
 
 struct CaptureView: View {
     @ObservedObject var captures: Captures
+    @AppStorage(OCRSettings.lineBreaksKey) private var lineBreaks = true
     let take: (CaptureMode) -> Void
 
     var body: some View {
@@ -295,6 +303,8 @@ struct CaptureView: View {
                 modeButton(.text, title: "Copier du texte (OCR)")
                 modeButton(.scroll, title: "Capture défilante")
             }
+            Toggle("Conserver les retours à la ligne (OCR)", isOn: $lineBreaks)
+                .disabled(captures.reading)
 
             if captures.reading {
                 ProgressView("Lecture du texte…").controlSize(.small)

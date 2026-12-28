@@ -140,15 +140,21 @@ final class Notebook: ObservableObject {
         }
     }
 
+    func leaveNotes() {
+        if flush(scheduleSync: false) {
+            appleNotes.synchronize()
+        }
+    }
+
     @discardableResult
-    func flush() -> Bool {
+    func flush(scheduleSync: Bool = true) -> Bool {
         saveTask?.cancel()
         saveTask = nil
         let pending = pages.indices.filter { pages[$0].pending }
         for index in pending {
             try? save(at: index, keepEmpty: false)
         }
-        if pending.contains(where: { !pages[$0].pending }) {
+        if scheduleSync, pending.contains(where: { !pages[$0].pending }) {
             appleNotes.synchronize(after: .seconds(2))
         }
         return !pages.contains(where: \.pending)
@@ -254,7 +260,6 @@ struct NotesView: View {
                 selectedID = legacyID
             }
         }
-        .onDisappear { notebook.flush() }
         .task(id: visible) {
             guard visible else { return }
             notebook.appleNotes.synchronize()
@@ -415,6 +420,7 @@ struct NotesView: View {
                 .overlay(alignment: .topLeading) {
                     if page.text.isEmpty {
                         Text("Écrire une note…")
+                            .font(.system(size: NoteFormat.body.pointSize))
                             .foregroundStyle(.secondary)
                             .padding(.leading, 5)
                             .allowsHitTesting(false)

@@ -42,15 +42,48 @@ struct UpdateRelease: Decodable, Sendable {
 }
 
 enum UpdateStore {
-    private static let base = URL(string: "https://raw.githubusercontent.com/Della-Rocca/Tiroir/stable/Updates/")!
+    private static let repository = "Della-Rocca/Tiroir"
+    typealias Fetch = (URLRequest, Int) async throws -> Data
 
-    static func download(_ file: String, limit: Int) async throws -> Data {
-        var request = URLRequest(url: base.appending(path: file), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+    // Le cache de la branche peut encore servir la version précédente juste après un envoi.
+    // Le manifeste et le ZIP doivent alors provenir du même commit.
+    static func manifest(fetch: Fetch = fetchData) async throws -> (data: Data, revision: String?) {
+        let url = URL(string: "https://api.github.com/repos/\(repository)/commits/stable")!
+        var head = request(url, timeout: 5)
+        head.setValue("application/vnd.github.sha", forHTTPHeaderField: "Accept")
+        head.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        if let bytes = try? await fetch(head, 128),
+           let sha = String(data: bytes, encoding: .ascii)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           validRevision(sha),
+           let data = try? await download("manifest.json", limit: 16384, revision: sha, fetch: fetch) {
+            return (data, sha)
+        }
+        // La lecture directe reste disponible si l’API anonyme est limitée.
+        try Task.checkCancellation()
+        return (try await download("manifest.json", limit: 16384, fetch: fetch), nil)
+    }
+
+    private static func validRevision(_ value: String) -> Bool {
+        value.utf8.count == 40 && value.allSatisfy(\.isHexDigit)
+    }
+
+    static func download(_ file: String, limit: Int, revision: String? = nil, fetch: Fetch = fetchData) async throws -> Data {
+        let ref = revision.flatMap { validRevision($0) ? $0 : nil } ?? "stable"
+        let base = URL(string: "https://raw.githubusercontent.com/\(repository)/\(ref)/Updates/")!
+        return try await fetch(request(base.appending(path: file)), limit)
+    }
+
+    private static func request(_ url: URL, timeout: TimeInterval = 30) -> URLRequest {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         request.httpShouldHandleCookies = false
+        return request
+    }
+
+    private static func fetchData(_ request: URLRequest, limit: Int) async throws -> Data {
         let (temp, response) = try await URLSession.shared.download(for: request)
         defer { try? FileManager.default.removeItem(at: temp) }
         guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-              http.url?.scheme == "https", http.url?.host == base.host,
+              http.url?.scheme == "https", http.url?.host == request.url?.host,
               let size = try temp.resourceValues(forKeys: [.fileSizeKey]).fileSize,
               size > 0, size <= limit else { throw UpdateError.unavailable }
         return try Data(contentsOf: temp)
@@ -181,9 +214,10 @@ final class AppUpdater: ObservableObject {
         message = "Recherche sur GitHub…"
         Task {
             do {
-                let data = try await UpdateStore.download("manifest.json", limit: 16384)
+                let (data, revision) = try await UpdateStore.manifest()
                 let latest = try UpdateRelease.verify(data)
                 defaults.set(data, forKey: "updates.manifest")
+                defaults.set(revision, forKey: "updates.revision")
                 lastCheck = Date()
                 defaults.set(lastCheck, forKey: "updates.checked")
                 retryAfter = .distantPast
@@ -215,7 +249,8 @@ final class AppUpdater: ObservableObject {
         Task {
             defer { busy = false }
             do {
-                let data = try await UpdateStore.download("Tiroir.zip", limit: 64 * 1024 * 1024)
+                let data = try await UpdateStore.download("Tiroir.zip", limit: 64 * 1024 * 1024,
+                                                          revision: defaults.string(forKey: "updates.revision"))
                 let next = try await Task.detached(priority: .userInitiated) { [build] in
                     try UpdateStore.stage(data, release: release, installed: build, beside: current)
                 }.value

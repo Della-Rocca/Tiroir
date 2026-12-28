@@ -19,7 +19,7 @@ final class NoteCommands {
         guard let editor else { return }
         let range = (editor.string as NSString).paragraphRange(for: editor.selectedRange())
         let font = range.length > 0 ? editor.textStorage?.attribute(.font, at: range.location, effectiveRange: nil) : editor.typingAttributes[.font]
-        let normal = ((font as? NSFont)?.pointSize ?? 14) >= 20
+        let normal = ((font as? NSFont) ?? NoteFormat.body).pointSize >= 20
         changeFonts(range) { _ in normal ? NoteFormat.body : NoteFormat.title }
     }
 

@@ -2,100 +2,82 @@ import SwiftUI
 
 struct MenuSectionView: View {
     @ObservedObject var section: MenuSection
+    @State private var allowed = CGPreflightScreenCaptureAccess()
+    @State private var canMove = AXIsProcessTrusted()
+    @State private var globalMonitor: Any?
+    @State private var localMonitor: Any?
+    @State private var wasCollapsed = false
 
     var body: some View {
         ToolStack {
             HStack {
-                Text("Afficher le chevron").font(.headline)
-                Spacer()
                 Toggle("Afficher le chevron", isOn: Binding(
                     get: { section.state != .disabled },
                     set: section.setEnabled
                 ))
                 .toggleStyle(.switch)
-                .labelsHidden()
+                .disabled(section.busy)
+                Spacer()
+                if section.state == .expanded, allowed {
+                    if section.loading {
+                        ProgressView().controlSize(.small).accessibilityLabel("Lecture des icônes")
+                    }
+                    Button("Actualiser", systemImage: "arrow.clockwise", action: section.refresh)
+                        .labelStyle(.iconOnly)
+                        .disabled(section.busy || section.loading)
+                        .help("Actualiser les icônes")
+                }
             }
             .frame(minHeight: 28)
             Divider()
             switch section.state {
             case .disabled:
-                ToolPlaceholder(icon: "menubar.rectangle", title: "Regrouper des icônes",
-                                detail: "Activez le chevron pour masquer les icônes de votre choix et les réafficher en un clic.")
+                ToolPlaceholder(icon: "menubar.rectangle", title: "Organiser les icônes du Mac",
+                                detail: "Activez le chevron pour choisir les icônes à garder en haut, à placer dans la mini-barre ou à masquer.")
             case .collapsed:
-                ToolPlaceholder(icon: "chevron.left", title: "Barre repliée",
-                                detail: "Dépliez la barre pour choisir les icônes à masquer.") {
-                    Button("Déplier", action: section.toggle)
+                ToolPlaceholder(icon: "chevron.down", title: "Barre repliée",
+                                detail: "Cliquez sur le chevron pour ouvrir la mini-barre. Un clic droit permet de modifier les groupes.") {
+                    Button("Modifier les groupes", action: section.edit)
+                    if allowed { Button("Afficher la mini-barre", action: section.showStrip) }
                 }
             case .expanded:
-                MenuIconGroups(section: section)
-            }
-        }
-    }
-}
-
-private struct MenuIconGroups: View {
-    @ObservedObject var section: MenuSection
-    @State private var refresh = 0
-    @State private var allowed = CGPreflightScreenCaptureAccess()
-    @State private var canMove = AXIsProcessTrusted()
-    @State private var icons: [MenuIcon]?
-    @State private var message: String?
-    @State private var moving = false
-    @State private var localMonitor: Any?
-    @State private var globalMonitor: Any?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: ToolLayout.section) {
-            Text("Dans la barre du Mac, maintenez ⌘ et glissez les icônes à masquer à gauche du trait. Les autres restent à droite.")
-                .font(.callout)
-                .fixedSize(horizontal: false, vertical: true)
-            if let notice = section.notice {
-                Text(notice).toolHint()
-            }
-            if !allowed {
-                ToolPlaceholder(icon: "eye", title: "Aperçu des icônes",
-                                detail: "Autorisez l’enregistrement de l’écran pour voir les deux groupes ici. Le chevron fonctionne sans cet accès.") {
-                    Button("Autoriser l’aperçu", action: requestAccess)
-                }
-            } else if let icons, !icons.isEmpty {
-                group("À masquer", icons: icons.filter(\.hiddenWhenCollapsed))
-                group("Toujours visibles", icons: icons.filter { !$0.hiddenWhenCollapsed })
-                if canMove {
-                    Text("Cliquez sur une icône pour la changer de groupe.").toolHint()
-                } else {
-                    Button("Autoriser le déplacement depuis Tiroir…") {
-                        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-                        canMove = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-                    }
-                    .buttonStyle(.link)
-                    .font(.callout)
-                    .help("Ouvrir les réglages d’accessibilité de macOS")
-                }
-            } else if message == nil {
-                ProgressView("Lecture des icônes…")
-                    .controlSize(.small)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            if let message { Text(message).toolHint() }
-            Spacer(minLength: 0)
-            HStack {
                 if allowed {
-                    Button("Actualiser", systemImage: "arrow.clockwise") { refresh += 1 }
-                        .buttonStyle(.borderless)
+                    IconGroups(icons: section.icons, hiddenKeys: section.hiddenKeys, move: section.move)
+                        .disabled(section.busy)
+                } else {
+                    ToolPlaceholder(icon: "eye", title: "Voir les icônes des autres apps",
+                                    detail: "Autorisez l’enregistrement de l’écran pour afficher les icônes ici. Les aperçus restent en mémoire.") {
+                        Button("Autoriser l’aperçu", action: requestAccess)
+                    }
                 }
-                Spacer()
-                Button("Replier", action: section.toggle)
-                    .buttonStyle(.borderedProminent)
+                if let notice = section.notice {
+                    Text(notice).font(.callout).foregroundStyle(.secondary)
+                } else if !allowed || !canMove {
+                    Text("Avec ⌘, faites glisser les icônes à gauche du chevron pour les replier.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                HStack {
+                    if section.busy {
+                        ProgressView("Déplacement…").controlSize(.small)
+                    } else if !canMove && allowed {
+                        Button("Autoriser le déplacement…") {
+                            let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+                            canMove = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+                        }
+                        .buttonStyle(.link)
+                        .help("Ouvrir les réglages d’accessibilité de macOS")
+                    }
+                    Spacer()
+                    Button("Replier", action: section.toggle)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(section.busy)
+                }
             }
-        }
-        .padding(.bottom, 6)
-        .disabled(moving)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            allowed = CGPreflightScreenCaptureAccess()
-            canMove = AXIsProcessTrusted()
-            if !moving { refresh += 1 }
         }
         .onAppear {
+            wasCollapsed = section.state == .collapsed
+            section.edit()
+            refresh()
             globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in
                 refreshAfterDrag()
             }
@@ -104,103 +86,151 @@ private struct MenuIconGroups: View {
                 return event
             }
         }
+        .onChange(of: section.state) { _, state in
+            if state == .expanded { refresh() }
+            if state == .collapsed { wasCollapsed = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refresh()
+        }
         .onDisappear {
             if let localMonitor { NSEvent.removeMonitor(localMonitor) }
             if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
             localMonitor = nil
             globalMonitor = nil
+            if section.state == .expanded, wasCollapsed || section.busy || section.loading || section.icons.contains(where: \.hiddenWhenCollapsed) {
+                section.toggle()
+            }
         }
-        .task(id: refresh) { await load() }
     }
 
     private func refreshAfterDrag() {
-        guard allowed, !moving, let layout = section.layout,
-              let primary = NSScreen.screens.first else { return }
-        let point = NSEvent.mouseLocation
+        guard let layout = section.layout, let primary = NSScreen.screens.first else { return }
         let bar = CGRect(x: layout.screen.minX, y: primary.frame.maxY - layout.divider.maxY,
                          width: layout.screen.width, height: layout.divider.height)
-        if bar.contains(point) { refresh += 1 }
+        if bar.contains(NSEvent.mouseLocation) { section.refresh() }
     }
 
-    private func load(after move: MenuIcon? = nil) async {
-        guard allowed else { return }
-        message = nil
-        do {
-            try await Task.sleep(for: .milliseconds(500))
-            guard let layout = section.layout else {
-                icons = nil
-                message = "Repérez le trait et le chevron dans la barre du Mac, puis actualisez l’aperçu."
-                return
-            }
-            let results = try await MenuIcon.read(in: layout)
-            try Task.checkCancellation()
-            icons = results
-            if results.isEmpty {
-                message = "Aucune icône détectée. Vous pouvez les déplacer dans la barre du Mac."
-            } else if let move, !results.contains(where: {
-                $0.id == move.id && $0.hiddenWhenCollapsed != move.hiddenWhenCollapsed
-            }) {
-                message = "L’icône n’a pas changé de groupe. Essayez avec ⌘ dans la barre du Mac."
-            }
-        } catch {
-            if !Task.isCancelled {
-                icons = nil
-                message = "Aperçu indisponible. Actualisez pour réessayer."
-            }
-        }
-    }
-
-    private func move(_ icon: MenuIcon) {
-        guard let layout = section.layout, !moving else { return }
-        moving = true
-        Task {
-            defer { moving = false }
-            guard await icon.move(across: layout) else {
-                message = "Déplacement indisponible. Actualisez l’aperçu ou utilisez ⌘ dans la barre du Mac."
-                return
-            }
-            await load(after: icon)
-        }
-    }
-
-    private func group(_ title: String, icons: [MenuIcon]) -> some View {
-        VStack(alignment: .leading, spacing: ToolLayout.gap) {
-            Text(title).font(.headline)
-            if icons.isEmpty {
-                Text("Aucune icône")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 46)
-                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-            } else {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 0) {
-                        ForEach(icons) { icon in
-                            let image = Image(nsImage: icon.image)
-                            if icon.movable && canMove {
-                                let label = icon.hiddenWhenCollapsed ? "Toujours afficher \(icon.title)" : "Masquer \(icon.title)"
-                                Button { move(icon) } label: { image.contentShape(Rectangle()) }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel(label)
-                                    .help(label)
-                            } else {
-                                image.accessibilityLabel(icon.title).help(icon.title)
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 6)
-                    .frame(height: 46)
-                }
-                .background(Color(white: 0.44), in: RoundedRectangle(cornerRadius: 8))
-            }
-        }
+    private func refresh() {
+        allowed = CGPreflightScreenCaptureAccess()
+        canMove = AXIsProcessTrusted()
+        section.refresh()
     }
 
     private func requestAccess() {
         allowed = CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess()
-        refresh += 1
-        if !allowed, let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+        if allowed { section.refresh() }
+        else if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
             NSWorkspace.shared.open(url)
         }
+    }
+}
+
+struct IconGroups: View {
+    let icons: [MenuIcon]
+    let hiddenKeys: Set<String>
+    let move: (MenuIcon, MenuIconGroup) -> Void
+    @State private var selectedID: CGWindowID?
+    @State private var target: MenuIconGroup?
+    @State private var dragSession = UUID().uuidString
+
+    private var selected: MenuIcon? { icons.first { $0.id == selectedID } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            if let selected {
+                Text("Déplacer « \(selected.title) »").lineLimit(1)
+            } else {
+                Text("Glissez une icône ou cliquez dessus pour choisir son groupe.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(MenuIconGroup.allCases, id: \.self) { group in
+                row(group, icons: icons.filter { $0.group(hiddenKeys: hiddenKeys) == group })
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func row(_ group: MenuIconGroup, icons: [MenuIcon]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(group.rawValue).font(.headline)
+                Spacer()
+                if let selected, selected.group(hiddenKeys: hiddenKeys) != group {
+                    Button("Placer ici") { assign(selected, to: group) }
+                        .buttonStyle(.link)
+                        .accessibilityLabel("Déplacer \(selected.title) dans le groupe \(group.rawValue)")
+                }
+            }
+            .frame(height: 18)
+            ZStack {
+                if icons.isEmpty {
+                    Text("Déposer ici").font(.callout).foregroundStyle(.secondary)
+                } else {
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 2) {
+                            ForEach(icons) { icon in
+                                if icon.movable {
+                                    Button { selectedID = selectedID == icon.id ? nil : icon.id } label: {
+                                        MenuIconImage(icon: icon)
+                                            .background(selectedID == icon.id ? Color.accentColor : Color.clear,
+                                                        in: RoundedRectangle(cornerRadius: 6))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .draggable(dragSession + String(icon.id)) { MenuIconImage(icon: icon) }
+                                    .help(icon.title)
+                                    .accessibilityLabel(icon.title)
+                                    .accessibilityAddTraits(selectedID == icon.id ? .isSelected : [])
+                                } else {
+                                    MenuIconImage(icon: icon)
+                                        .overlay(alignment: .bottomTrailing) {
+                                            Image(systemName: "lock.fill").font(.system(size: 9)).foregroundStyle(.white)
+                                        }
+                                        .help("\(icon.title) est fixe dans macOS")
+                                        .accessibilityLabel("\(icon.title), icône fixe")
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 5)
+                        .frame(height: 44)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
+            .background(icons.isEmpty ? Color.secondary.opacity(0.10) : Color(white: 0.43),
+                        in: RoundedRectangle(cornerRadius: 9))
+            .overlay {
+                RoundedRectangle(cornerRadius: 9).strokeBorder(.tint, lineWidth: target == group ? 2 : 0)
+                    .allowsHitTesting(false)
+            }
+            .contentShape(Rectangle())
+        }
+        .dropDestination(for: String.self) { values, _ in
+            guard let icon = self.icons.first(where: { dragSession + String($0.id) == values.first }),
+                  icon.movable else { return false }
+            assign(icon, to: group)
+            return true
+        } isTargeted: { hovering in
+            if hovering { target = group }
+            else if target == group { target = nil }
+        }
+    }
+
+    private func assign(_ icon: MenuIcon, to group: MenuIconGroup) {
+        selectedID = nil
+        move(icon, group)
+    }
+}
+
+struct MenuIconImage: View {
+    let icon: MenuIcon
+
+    var body: some View {
+        Image(nsImage: icon.image)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 36, height: 32)
+            .foregroundStyle(.white)
+            .contentShape(Rectangle())
     }
 }

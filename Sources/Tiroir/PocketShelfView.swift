@@ -6,6 +6,7 @@ struct PocketShelfView: View {
     let items: [URL]
     let targeted: Bool
     let fold: () -> Void
+    let clear: () -> Void
     let remove: (URL) -> Void
     let close: () -> Void
     let move: () -> Void
@@ -47,6 +48,15 @@ struct PocketShelfView: View {
             .overlay { ShelfMoveHandle(move: move) }
             .help("Déplacer le volet")
             .frame(maxWidth: .infinity)
+            .overlay(alignment: .leading) {
+                if !items.isEmpty {
+                    Button("Tout vider", action: clear)
+                        .buttonStyle(.borderless)
+                        .font(.callout)
+                        .help("Retirer tous les éléments du volet sans supprimer les originaux")
+                        .padding(.leading, 12)
+                }
+            }
             .overlay(alignment: .trailing) {
                 Button("Fermer le volet", systemImage: "xmark", action: close)
                     .labelStyle(.iconOnly)

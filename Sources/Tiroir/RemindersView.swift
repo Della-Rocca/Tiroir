@@ -6,21 +6,34 @@ import SwiftUI
 struct RemindersView: View {
     let visible: Bool
     @StateObject private var store = RemindersStore()
-    @FocusState private var composing: Bool
-    @State private var draft = ""
-    @State private var hasDueDate = false
-    @State private var hasDueTime = false
-    @State private var dueDate = Date.now
-
-    private var title: String {
-        draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
 
     var body: some View {
         ToolStack {
             switch store.authorization {
             case .fullAccess:
-                reminders
+                RemindersContent(
+                    calendars: store.calendars.map {
+                        ReminderListOption(id: $0.calendarIdentifier, name: store.displayName(for: $0))
+                    },
+                    selectedCalendarID: store.selectedCalendarID,
+                    items: store.items.map {
+                        ReminderRowEntry(id: $0.calendarItemIdentifier, title: $0.title ?? "",
+                                         dueDate: $0.dueDateComponents)
+                    },
+                    canEdit: store.canEdit,
+                    isLoading: store.isLoading,
+                    loadFailed: store.loadFailed,
+                    selectCalendar: { id in
+                        UserDefaults.standard.set(id, forKey: "reminders.list")
+                        store.selectCalendar(id)
+                    },
+                    refresh: {
+                        store.actionError = nil
+                        store.refresh()
+                    },
+                    add: store.add(_:),
+                    complete: store.complete(_:)
+                )
             case .notDetermined:
                 accessPrompt
             case .denied, .writeOnly:
@@ -65,108 +78,141 @@ struct RemindersView: View {
         }
     }
 
-    private var reminders: some View {
-        VStack(spacing: 10) {
-            ToolBarRow {
-                if !store.calendars.isEmpty {
-                    Picker("Liste", selection: Binding(
-                        get: { store.selectedCalendarID },
-                        set: { id in
-                            UserDefaults.standard.set(id, forKey: "reminders.list")
-                            store.selectCalendar(id)
-                        }
-                    )) {
-                        ForEach(store.calendars, id: \.calendarIdentifier) { calendar in
-                            Text(store.displayName(for: calendar))
-                                .tag(Optional(calendar.calendarIdentifier))
-                        }
-                    }
-                    .labelsHidden()
-                }
-                Spacer(minLength: 0)
-                Button {
-                    store.actionError = nil
-                    store.refresh()
-                } label: {
-                    Label("Actualiser", systemImage: "arrow.clockwise")
-                        .labelStyle(.iconOnly)
-                }
-                .help("Actualiser les rappels")
-            }
+    private func status(_ message: String) -> some View {
+        Text(message)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
 
+struct ReminderListOption: Identifiable {
+    let id: String
+    let name: String
+}
+
+struct ReminderRowEntry: Identifiable {
+    let id: String
+    let title: String
+    let dueDate: DateComponents?
+}
+
+struct ReminderDraft {
+    var text = ""
+    var hasDueDate = false
+    var hasDueTime = false
+    var date = Date.now
+
+    var title: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var dueDateComponents: DateComponents? {
+        guard hasDueDate else { return nil }
+
+        let calendar = Calendar(identifier: .gregorian)
+        let units: Set<Calendar.Component> = hasDueTime
+            ? [.year, .month, .day, .hour, .minute]
+            : [.year, .month, .day]
+        var components = calendar.dateComponents(units, from: date)
+        components.calendar = calendar
+        if hasDueTime { components.second = 0 }
+        return components
+    }
+}
+
+struct RemindersContent: View {
+    let calendars: [ReminderListOption]
+    let selectedCalendarID: String?
+    let items: [ReminderRowEntry]
+    let canEdit: Bool
+    let isLoading: Bool
+    let loadFailed: Bool
+    let selectCalendar: (String?) -> Void
+    let refresh: () -> Void
+    let add: (ReminderDraft) -> Bool
+    let complete: (String) -> Void
+
+    @FocusState private var composing: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var draft = ReminderDraft()
+
+    var body: some View {
+        ToolStack {
+            toolbar
             Divider()
-
-            if store.calendars.isEmpty {
-                status("Aucune liste dans l’app Rappels.")
-            } else if store.loadFailed {
-                status("Impossible de charger les rappels. Cliquez sur Actualiser pour réessayer.")
-            } else if store.items.isEmpty {
-                if store.isLoading {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityLabel("Chargement des rappels")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    if store.canEdit {
-                        Button { composing = true } label: {
-                            VStack(spacing: 10) {
-                                Image(systemName: "plus.circle").font(.largeTitle)
-                                Text("Ajouter un rappel").font(.headline)
-                                Text("Dans la liste sélectionnée").font(.callout).foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        status("Aucun rappel à terminer dans cette liste.")
-                    }
-                }
-            } else {
-                GeometryReader { area in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 6) {
-                            ForEach(store.items, id: \.calendarItemIdentifier) { reminder in
-                                reminderRow(reminder)
-                            }
-                            if store.canEdit {
-                                Button { composing = true } label: {
-                                    Label("Ajouter un rappel", systemImage: "plus.circle")
-                                        .foregroundStyle(.secondary)
-                                        .frame(maxWidth: .infinity, minHeight: 32, maxHeight: .infinity, alignment: .topLeading)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: area.size.height, alignment: .topLeading)
-                        .contentShape(Rectangle())
-                        .onTapGesture { if store.canEdit { composing = true } }
-                    }
-                }
-                .id(store.selectedCalendarID)
-                .frame(maxHeight: .infinity)
-            }
-
-            if store.canEdit {
+            entries
+            if canEdit {
                 Divider()
                 composer
-            } else if !store.calendars.isEmpty {
-                Text("Liste en lecture seule")
-                    .foregroundStyle(.secondary)
-                    .font(.callout)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if selectedCalendarID != nil {
+                Text("Liste en lecture seule").toolHint()
             }
         }
     }
 
-    private func reminderRow(_ reminder: EKReminder) -> some View {
-        let reminderTitle = reminder.title ?? ""
-        let title = reminderTitle.isEmpty ? "Sans titre" : reminderTitle
+    private var toolbar: some View {
+        ToolBarRow {
+            if !calendars.isEmpty {
+                Picker("Liste", selection: Binding(get: { selectedCalendarID }, set: selectCalendar)) {
+                    ForEach(calendars) { calendar in
+                        Text(calendar.name).tag(Optional(calendar.id))
+                    }
+                }
+                .pickerStyle(.menu)
+                .controlSize(.regular)
+                .help(calendars.first { $0.id == selectedCalendarID }?.name ?? "Choisir une liste de rappels")
+            }
 
-        return HStack(alignment: .top, spacing: 8) {
+            Spacer(minLength: 0)
+
+            Button("Actualiser", systemImage: "arrow.clockwise", action: refresh)
+                .labelStyle(.iconOnly)
+                .help("Actualiser les rappels")
+        }
+    }
+
+    private var entries: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 6) {
+                ForEach(items) { reminder in
+                    reminderRow(reminder)
+                        .transition(.asymmetric(insertion: .identity,
+                                                removal: .offset(x: 18).combined(with: .opacity)))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .id(selectedCalendarID)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay {
+            if items.isEmpty {
+                emptyList
+                    .transition(.identity)
+            }
+        }
+    }
+
+    @ViewBuilder private var emptyList: some View {
+        if calendars.isEmpty {
+            status("Aucune liste dans l’app Rappels.")
+        } else if loadFailed {
+            status("Impossible de charger les rappels. Cliquez sur Actualiser pour réessayer.")
+        } else if isLoading {
+            ProgressView()
+                .controlSize(.small)
+                .accessibilityLabel("Chargement des rappels")
+        } else {
+            status("Aucun rappel à terminer dans cette liste.")
+        }
+    }
+
+    private func reminderRow(_ reminder: ReminderRowEntry) -> some View {
+        let title = reminder.title.isEmpty ? "Sans titre" : reminder.title
+
+        return HStack(alignment: .top, spacing: ToolLayout.gap) {
             Button {
-                store.complete(reminder.calendarItemIdentifier)
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
+                    complete(reminder.id)
+                }
             } label: {
                 Label("Terminer « \(title) »", systemImage: "circle")
                     .labelStyle(.iconOnly)
@@ -174,13 +220,13 @@ struct RemindersView: View {
             }
             .buttonStyle(.plain)
             .help("Marquer comme terminé")
-            .disabled(!store.canEdit)
+            .disabled(!canEdit)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .lineLimit(2)
                     .help(title)
-                if let components = reminder.dueDateComponents,
+                if let components = reminder.dueDate,
                    let date = (components.calendar ?? Calendar(identifier: .gregorian)).date(from: components) {
                     Text(date, format: components.hour == nil
                          ? .dateTime.day().month(.abbreviated).year()
@@ -190,60 +236,61 @@ struct RemindersView: View {
                 }
             }
             .padding(.top, 4)
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 3)
     }
 
     private var composer: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                TextField("Nouveau rappel", text: $draft)
-                    .focused($composing)
-                    .onSubmit(addReminder)
-                Toggle(isOn: $hasDueDate) {
-                    Label("Date", systemImage: "calendar")
-                }
-                .toggleStyle(.button)
-                .help("Définir une échéance")
-                Button("Ajouter", action: addReminder)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(title.isEmpty)
-            }
+        VStack(alignment: .leading, spacing: ToolLayout.gap) {
+            TextField("Nouveau rappel", text: $draft.text)
+                .textFieldStyle(.roundedBorder)
+                .focused($composing)
+                .onSubmit(addReminder)
 
-            if hasDueDate {
-                HStack(spacing: 8) {
-                    DatePicker("Date d’échéance", selection: $dueDate, displayedComponents: .date)
-                        .labelsHidden()
-                        .fixedSize()
-                    Toggle("Heure", isOn: $hasDueTime)
-                        .help("Recevoir une alerte à l’heure choisie")
-                        .toggleStyle(.checkbox)
-                    if hasDueTime {
-                        DatePicker("Heure d’échéance", selection: $dueDate, displayedComponents: .hourAndMinute)
+            HStack(alignment: .top, spacing: ToolLayout.section) {
+                VStack(alignment: .leading, spacing: ToolLayout.gap) {
+                    Toggle("Date", isOn: $draft.hasDueDate)
+                    if draft.hasDueDate {
+                        DatePicker("Date d’échéance", selection: $draft.date, displayedComponents: .date)
                             .labelsHidden()
-                            .fixedSize()
+                            .accessibilityLabel("Date d’échéance")
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                if draft.hasDueDate {
+                    VStack(alignment: .leading, spacing: ToolLayout.gap) {
+                        Toggle("Heure", isOn: $draft.hasDueTime)
+                            .help("Recevoir une alerte à l’heure choisie")
+                        if draft.hasDueTime {
+                            DatePicker("Heure d’échéance", selection: $draft.date, displayedComponents: .hourAndMinute)
+                                .labelsHidden()
+                                .accessibilityLabel("Heure d’échéance")
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
+            .toggleStyle(.checkbox)
+
+            Button("Ajouter", systemImage: "plus", action: addReminder)
+                .buttonStyle(.borderedProminent)
+                .disabled(draft.title.isEmpty)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
+        .controlSize(.large)
     }
 
     private func addReminder() {
-        guard !title.isEmpty else { return }
-        if store.add(title, dueDate: hasDueDate ? dueDate : nil, includesTime: hasDueTime) {
-            draft = ""
-            hasDueDate = false
-            hasDueTime = false
-            dueDate = .now
-        }
+        guard canEdit, !draft.title.isEmpty, add(draft) else { return }
+        draft = ReminderDraft()
     }
 
     private func status(_ message: String) -> some View {
         Text(message)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -335,7 +382,7 @@ private final class RemindersStore: ObservableObject {
         return "\(calendar.title) (\(account))"
     }
 
-    func add(_ title: String, dueDate: Date?, includesTime: Bool) -> Bool {
+    func add(_ draft: ReminderDraft) -> Bool {
         guard let calendar = selectedCalendar, calendar.allowsContentModifications else {
             actionError = "Choisissez une liste modifiable pour ajouter un rappel."
             return false
@@ -343,20 +390,11 @@ private final class RemindersStore: ObservableObject {
 
         let reminder = EKReminder(eventStore: eventStore)
         reminder.calendar = calendar
-        reminder.title = title
+        reminder.title = draft.title
 
-        if let dueDate {
-            let calendar = Calendar(identifier: .gregorian)
-            let units: Set<Calendar.Component> = includesTime
-                ? [.year, .month, .day, .hour, .minute, .second]
-                : [.year, .month, .day]
-            var components = calendar.dateComponents(units, from: dueDate)
-            if includesTime {
-                components.second = 0
-            }
-            components.calendar = calendar
+        if let components = draft.dueDateComponents {
             reminder.dueDateComponents = components
-            if includesTime, let date = components.date {
+            if components.hour != nil, let date = components.date {
                 reminder.addAlarm(EKAlarm(absoluteDate: date))
             }
         }
@@ -369,7 +407,7 @@ private final class RemindersStore: ObservableObject {
     func complete(_ id: String) {
         guard let calendar = selectedCalendar, calendar.allowsContentModifications else { return }
         guard let reminder = eventStore.calendarItem(withIdentifier: id) as? EKReminder,
-              reminder.calendar.calendarIdentifier == calendar.calendarIdentifier else {
+              reminder.calendar?.calendarIdentifier == calendar.calendarIdentifier else {
             actionError = "Ce rappel ne figure plus dans la liste."
             fetchItems(in: calendar)
             return

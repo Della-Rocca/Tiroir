@@ -331,7 +331,8 @@ final class ShotEditor: NSObject, ObservableObject, NSWindowDelegate {
         let expected = revision
         Task {
             defer { reading = false }
-            let text = await Task.detached { try? TextRecognition.readText(in: data) }.value
+            let settings = OCRSettings()
+            let text = try? settings.formatted(await settings.read(data))
             guard expected == revision, isOpen else { return }
             guard let text, !text.isEmpty else { report("Aucun texte détecté."); return }
             board.clearContents()

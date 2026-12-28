@@ -3,6 +3,10 @@ import SwiftUI
 
 @MainActor
 final class PocketShelf {
+    nonisolated static let title = "Volet de dépôt"
+    nonisolated static let icon = "tray.and.arrow.down"
+    nonisolated static let statusName = "Tiroir.shelf"
+
     var prefersPanel: () -> Bool = { false }
     var willPresent: (() -> Void)?
     var isVisible: Bool { panel?.isVisible == true }
@@ -18,7 +22,7 @@ final class PocketShelf {
     private var targeted = false
     private var manuallyPlaced = false
     private var dismissal: Task<Void, Never>?
-    private(set) var items: [URL] = []
+    @Published private(set) var items: [URL] = []
 
     init(pocket: Pocket) { self.pocket = pocket }
 
@@ -81,9 +85,15 @@ final class PocketShelf {
     func stop() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+        close()
+    }
+
+    func toggle(at button: NSStatusBarButton) {
+        guard !isVisible else { close(); return }
         dismissal?.cancel()
-        finishTracking()
-        panel?.orderOut(nil)
+        dropButton = button
+        manuallyPlaced = false
+        present(on: button.window?.screen ?? currentScreen)
     }
 
     func enter(at button: NSStatusBarButton? = nil) {
@@ -127,6 +137,10 @@ final class PocketShelf {
     func fold() {
         guard !items.isEmpty else { return }
         pocket.add(items)
+        clear()
+    }
+
+    func clear() {
         items.removeAll()
         endDrag()
     }
@@ -159,6 +173,7 @@ final class PocketShelf {
     private var view: PocketShelfView {
         PocketShelfView(pocket: pocket, items: items, targeted: targeted,
                         fold: { [weak self] in self?.fold() },
+                        clear: { [weak self] in self?.clear() },
                         remove: { [weak self] in self?.remove($0) },
                         close: { [weak self] in self?.close() },
                         move: { [weak self] in self?.manuallyPlaced = true })
@@ -183,7 +198,7 @@ final class PocketShelf {
             let panel = NSPanel(contentRect: frame,
                                 styleMask: [.borderless, .nonactivatingPanel],
                                 backing: .buffered, defer: false)
-            panel.title = "Volet de dépôt"
+            panel.title = Self.title
             panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.hasShadow = true

@@ -83,6 +83,6 @@ Pour Mac Apple Silicon sous macOS 14 ou ultérieur. Ouvrez le DMG et glissez `Ti
 </tr>
 </table>
 
-Dans **Icônes**, activez le chevron pour masquer ou réafficher un groupe d’icônes du Mac. [Choisir les icônes à masquer](docs/guide.md#masquer-des-icônes-du-mac)
+Dans **Icônes**, choisissez les icônes à garder dans la barre du Mac, à placer dans la mini-barre sous le chevron ou à masquer. [Choisir les icônes à masquer](docs/guide.md#masquer-des-icônes-du-mac)
 
 [Guide d’utilisation et de développement](docs/guide.md)

@@ -5,7 +5,25 @@ import Testing
 
 @MainActor
 struct LauncherTests {
-    @Test func startsWithOneIconAndEveryToolExactlyOnce() throws {
+    @Test func shelfIconIsIndependentOfPinnedTools() throws {
+        let suite = "TiroirTests.Shelf.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = MenuPreferences(defaults: defaults)
+        #expect(preferences.shelfIcon)
+        preferences.icons = [.pocket]
+        preferences.shelfIcon = false
+        let restored = MenuPreferences(defaults: defaults)
+        #expect(!restored.shelfIcon)
+        #expect(restored.icons == [.pocket])
+        restored.shelfIcon = true
+        #expect(MenuPreferences(defaults: defaults).shelfIcon)
+        #expect(MenuIcon.label(for: PocketShelf.statusName, owner: nil, index: 0) == PocketShelf.title)
+        #expect(NSImage(systemSymbolName: PocketShelf.icon, accessibilityDescription: nil) != nil)
+        #expect(NSImage(systemSymbolName: "tray.and.arrow.down.fill", accessibilityDescription: nil) != nil)
+    }
+
+    @Test func startsWithEveryToolExactlyOnce() throws {
         let suite = "TiroirTests.Menu.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }

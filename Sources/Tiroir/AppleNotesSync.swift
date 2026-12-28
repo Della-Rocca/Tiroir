@@ -148,7 +148,9 @@ final class AppleNotesSync: ObservableObject {
     }
 
     private func reconcile(generation: Int) async throws -> Status {
-        guard let notebook, !notebook.loadFailed, notebook.flush() else { throw AppleNotesError.localNotesUnavailable }
+        guard let notebook, !notebook.loadFailed, notebook.flush(scheduleSync: false) else {
+            throw AppleNotesError.localNotesUnavailable
+        }
         let original = try loadJournal()
         let snapshot = try await client.snapshot(expectedFolderID: original.folderID)
         try checkActive(generation)

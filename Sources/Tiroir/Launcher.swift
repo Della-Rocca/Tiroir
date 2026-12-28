@@ -67,11 +67,15 @@ final class MenuPreferences: ObservableObject {
     @Published var icons: Set<Tool> {
         didSet { defaults.set(icons.map(\.rawValue), forKey: "menu.icons") }
     }
+    @Published var shelfIcon: Bool {
+        didSet { defaults.set(shelfIcon, forKey: "menu.shelfIcon") }
+    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         favorites = Set((defaults.stringArray(forKey: "menu.favorites") ?? []).compactMap(Tool.init))
         icons = Set((defaults.stringArray(forKey: "menu.icons") ?? []).compactMap(Tool.init))
+        shelfIcon = defaults.object(forKey: "menu.shelfIcon") as? Bool ?? true
     }
 
     var groups: [(title: String, tools: [Tool])] {
@@ -86,8 +90,10 @@ final class MenuPreferences: ObservableObject {
 final class MenuBar: NSObject {
     private unowned let app: Tiroir
     private let main = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private var shelfItem: NSStatusItem?
     private var extras: [Tool: NSStatusItem] = [:]
     private var observation: AnyCancellable?
+    private var shelfObservation: AnyCancellable?
     private(set) var strip: ToolStrip?
     var button: NSStatusBarButton? { main.button }
 
@@ -96,24 +102,49 @@ final class MenuBar: NSObject {
         super.init()
         main.autosaveName = "Tiroir.menu"
         if let button {
-            button.target = self
-            button.action = #selector(openDirectly(_:))
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            installDrop(on: button)
+            configure(button, acceptsDrops: true)
             strip = ToolStrip(button: button, preferences: app.preferences, canShow: { [weak app] in
                 app?.canShowStrip == true
             }, open: { [weak app, weak button] tool in
                 app?.openPanel(tool, at: button)
             })
         }
+        shelfObservation = app.preferences.$shelfIcon.combineLatest(app.shelf.$items.map(\.count).removeDuplicates())
+            .sink { [weak self] enabled, count in self?.updateShelf(enabled: enabled, count: count) }
         observation = app.preferences.$icons.combineLatest(app.caffeine.$active)
             .sink { [weak self] icons, active in self?.update(icons, active: active) }
         app.menuSection.install(main: button) { [weak app, weak button] in
+            if app?.visible == true, app?.tool == .menuBar { app?.menuSection.edit() }
             app?.openPanel(.menuBar, at: button)
         }
+        app.menuSection.openTool = { [weak self] tool, shift, anchor in
+            self?.open(tool, at: anchor, flags: shift ? .shift : [])
+        }
+        app.menuSection.openShelf = { [weak app] anchor in app?.toggleShelf(at: anchor) }
     }
 
-    private func installDrop(on button: NSStatusBarButton) {
+    private func updateShelf(enabled: Bool, count: Int) {
+        guard enabled else {
+            if let shelfItem { NSStatusBar.system.removeStatusItem(shelfItem) }
+            shelfItem = nil
+            return
+        }
+        if shelfItem == nil {
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            item.autosaveName = PocketShelf.statusName
+            if let button = item.button { configure(button, acceptsDrops: true) }
+            shelfItem = item
+        }
+        let quantity = count == 1 ? "1 élément" : "\(count) éléments"
+        setIcon(shelfItem?.button, symbol: count == 0 ? PocketShelf.icon : "tray.and.arrow.down.fill",
+                title: count == 0 ? PocketShelf.title : "\(PocketShelf.title), \(quantity)")
+    }
+
+    private func configure(_ button: NSStatusBarButton, acceptsDrops: Bool) {
+        button.target = self
+        button.action = #selector(openDirectly(_:))
+        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        guard acceptsDrops else { return }
         let drop = StatusDropView(frame: button.bounds)
         drop.autoresizingMask = [.width, .height]
         drop.shelf = app.shelf
@@ -133,18 +164,24 @@ final class MenuBar: NSObject {
                 continue
             }
             if extras[tool] == nil {
-                let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+                let item = NSStatusBar.system.statusItem(withLength: tool == .colors ? NSStatusItem.variableLength : NSStatusItem.squareLength)
                 item.autosaveName = "Tiroir.\(tool)"
-                item.button?.target = self
-                item.button?.action = #selector(openDirectly(_:))
-                item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-                if tool == .pocket, let button = item.button { installDrop(on: button) }
+                if let button = item.button { configure(button, acceptsDrops: tool == .pocket) }
                 extras[tool] = item
             }
             let running = active && tool == .caffeine
             let pointSize: CGFloat? = tool == .notes || tool == .reminders ? 16 : nil
             setIcon(extras[tool]?.button, symbol: running ? "cup.and.saucer.fill" : tool.icon,
                     title: running ? "Caféine active" : tool.menuTitle, pointSize: pointSize)
+            if tool == .colors, let button = extras[tool]?.button {
+                button.imagePosition = .imageLeading
+                button.attributedTitle = NSAttributedString(string: "⇧", attributes: [
+                    .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+                    .foregroundColor: NSColor.secondaryLabelColor
+                ])
+                button.toolTip = "Clic pour le texte, Maj + clic pour le fond"
+                button.setAccessibilityLabel("Prélever la couleur du texte. Maj + clic pour la couleur du fond.")
+            }
         }
         setIcon(button, symbol: nil,
                 title: active ? "Tiroir, Caféine active" : "Tiroir")
@@ -190,13 +227,23 @@ final class MenuBar: NSObject {
         let event = NSApp.currentEvent
         if sender === button || event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             app.openPanel(.dashboard, at: sender, toggle: true)
+        } else if sender === shelfItem?.button {
+            app.toggleShelf(at: sender)
         } else if let tool = extras.first(where: { $0.value.button === sender })?.key {
-            app.openPanel(tool, at: sender, standalone: true, toggle: true)
+            open(tool, at: sender, flags: event?.modifierFlags ?? [])
+        }
+    }
+
+    private func open(_ tool: Tool, at anchor: NSStatusBarButton, flags: NSEvent.ModifierFlags) {
+        if tool == .colors {
+            app.sampleColor(.target(for: flags))
+        } else {
+            app.openPanel(tool, at: anchor, standalone: true, toggle: true)
         }
     }
 
     func shelfAnchor(on screen: NSScreen) -> NSView? {
-        [button, extras[.pocket]?.button].compactMap { $0 }.first {
+        [shelfItem?.button, button, extras[.pocket]?.button].compactMap { $0 }.first {
             Self.onScreen($0) && $0.window?.frame.intersects(screen.frame) == true
         }
     }

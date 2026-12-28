@@ -114,6 +114,34 @@ struct InterfaceTests {
         }
     }
 
+    @Test func changingToolAndClosingNotesSaveImmediately() throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let domain = "local.tiroir.leave.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        let board = NSPasteboard.withUniqueName()
+        defer {
+            board.releaseGlobally()
+            defaults.removePersistentDomain(forName: domain)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let notebook = Notebook(directory: directory.appending(path: "Notes"))
+        let app = Tiroir(notebook: notebook, clipboard: ClipboardHistory(
+            board: board, directory: directory.appending(path: "Copies"), defaults: defaults
+        ), defaults: defaults, pocket: Pocket(copyBoard: board))
+        app.openPanel(.notes, at: nil)
+        defer { if app.visible { app.openPanel(app.tool, at: nil, toggle: true) } }
+        let file = try #require(notebook.pages.first?.file)
+        notebook.edit("Changement d’outil", on: 0)
+        app.tool = .capture
+        #expect(try String(contentsOf: file, encoding: .utf8) == "Changement d’outil")
+        app.tool = .notes
+        notebook.edit("Fermeture", on: 0)
+        app.openPanel(.notes, at: nil, toggle: true)
+        #expect(!app.visible)
+        #expect(try String(contentsOf: file, encoding: .utf8) == "Fermeture")
+    }
+
     private func key(_ value: String, modifiers: NSEvent.ModifierFlags) throws -> NSEvent {
         try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
                                      timestamp: 0, windowNumber: 0, context: nil, characters: value,

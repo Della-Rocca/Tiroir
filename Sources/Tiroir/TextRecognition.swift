@@ -2,6 +2,32 @@ import Foundation
 import ImageIO
 import Vision
 
+struct OCRSettings {
+    static let preciseKey = "capture.ocr.precise"
+    static let lineBreaksKey = "capture.ocr.lineBreaks"
+    let precise: Bool
+    let lineBreaks: Bool
+
+    init(defaults: UserDefaults = .standard) {
+        precise = defaults.bool(forKey: Self.preciseKey)
+        lineBreaks = defaults.object(forKey: Self.lineBreaksKey) as? Bool ?? true
+    }
+
+    func formatted(_ text: String) -> String {
+        guard !lineBreaks else { return text }
+        return text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+
+    func read(_ data: Data) async throws -> String {
+        try await Task.detached(priority: .userInitiated) {
+            try TextRecognition.readText(in: data, fast: !precise)
+        }.value
+    }
+}
+
 enum TextRecognition {
     private static let bandHeight = 3_072
     private static let overlapHeight = 384
@@ -18,13 +44,13 @@ enum TextRecognition {
         }
     }
 
-    static func readText(in png: Data) throws -> String {
+    static func readText(in png: Data, fast: Bool = false) throws -> String {
         guard let source = CGImageSourceCreateWithData(png as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { throw CocoaError(.fileReadCorruptFile) }
 
         if image.height <= bandHeight {
-            return try recognize(image, startingAt: 0, pageHeight: image.height)
+            return try recognize(image, startingAt: 0, pageHeight: image.height, fast: fast)
                 .map(\.text).joined(separator: "\n")
         }
 
@@ -36,7 +62,7 @@ enum TextRecognition {
             let bandLines = try autoreleasepool {
                 guard let band = image.cropping(to: CGRect(x: 0, y: top, width: image.width, height: height))
                 else { throw CocoaError(.fileReadCorruptFile) }
-                return try recognize(band, startingAt: top, pageHeight: image.height)
+                return try recognize(band, startingAt: top, pageHeight: image.height, fast: fast)
             }
 
             let previousIndices = previousBandStart..<lines.count
@@ -61,11 +87,14 @@ enum TextRecognition {
         }.map(\.text).joined(separator: "\n")
     }
 
-    private static func recognize(_ image: CGImage, startingAt top: Int, pageHeight: Int) throws -> [Line] {
+    private static func recognize(_ image: CGImage, startingAt top: Int, pageHeight: Int, fast: Bool) throws -> [Line] {
         let request = VNRecognizeTextRequest()
         request.recognitionLanguages = ["fr-FR", "en-US"]
-        request.recognitionLevel = .accurate
+        request.recognitionLevel = fast ? .fast : .accurate
         try VNImageRequestHandler(cgImage: image).perform([request])
+        if fast, request.results?.isEmpty != false {
+            return try recognize(image, startingAt: top, pageHeight: pageHeight, fast: false)
+        }
 
         return (request.results ?? []).compactMap { observation in
             guard let text = observation.topCandidates(1).first?.string else { return nil }

@@ -12,10 +12,41 @@ struct AppleNotesTests {
         let client = TestAppleNotesClient()
         let book = Notebook(directory: directory, appleNotesClient: client)
         book.edit("Sur ce Mac", on: 0)
-        #expect(book.flush())
+        book.leaveNotes()
+        #expect(!book.pages[0].pending)
+        #expect(try String(contentsOf: book.pages[0].file, encoding: .utf8) == "Sur ce Mac")
         await book.appleNotes.synchronizeNow()
         #expect(await client.snapshotCount == 0)
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).count == 1)
+    }
+
+    @Test func leavingNotesSavesAndRefreshesEvenWhenThereIsNoLocalEdit() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let client = TestAppleNotesClient()
+        let book = await openBook(client)
+        let local = try #require(book.pages.first).id
+        book.edit("Relevé de terrain", on: local)
+        book.leaveNotes()
+        #expect(!book.pages[0].pending)
+        #expect(try String(contentsOf: book.pages[0].file, encoding: .utf8) == "Relevé de terrain")
+        try await waitForSync { await client.note(id: "new-1") != nil && book.appleNotes.status == .completed }
+
+        await client.setNote(id: "from-iphone", text: "Relevé iPhone")
+        book.leaveNotes()
+        book.leaveNotes()
+        try await waitForSync { book.pages.contains { $0.text == "Relevé iPhone" } && book.appleNotes.status == .completed }
+
+        #expect(Set(book.pages.map(\.text)) == ["Relevé de terrain", "Relevé iPhone"])
+        #expect(book.pages.count == 2)
+        #expect(await client.creationCount == 1)
+    }
+
+    private func waitForSync(_ condition: () async -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while await !condition() {
+            try #require(ContinuousClock.now < deadline, "La synchronisation doit se terminer.")
+            try await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     @Test func syncImportsAndUpdatesOneCopyOfALocalNoteAcrossRelaunch() async throws {

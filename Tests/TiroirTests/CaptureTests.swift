@@ -118,3 +118,29 @@ private func captureWithText(height: Int, lines: [(top: Int, text: String)]) thr
         #expect(point.y + size.height == screen.maxY - CGFloat(max(bar, notch)) - 8)
     }
 }
+
+@Test @MainActor func ocrHandlesLineBreaksAtCopyTimeAndKeepsTheOriginalText() async throws {
+    let domain = "local.tiroir.ocr.\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    let board = NSPasteboard.withUniqueName()
+    defer { defaults.removePersistentDomain(forName: domain); board.releaseGlobally() }
+    let captures = Captures(pasteboard: board, defaults: defaults)
+    let image = try captureWithText(height: 300, lines: [(40, "Paris"), (180, "Marseille")])
+    let settings = OCRSettings(defaults: defaults)
+    #expect(settings.lineBreaks && !settings.precise)
+    captures.present(try Captures.Shot(png: image))
+    await captures.copyText()
+    let original = try #require(captures.text)
+    #expect(original.contains("\n"))
+    #expect(board.string(forType: .string) == original)
+    defaults.set(false, forKey: OCRSettings.lineBreaksKey)
+    await captures.copyText()
+    #expect(captures.text == original)
+    #expect(board.string(forType: .string) == "Paris Marseille")
+    #expect(OCRSettings(defaults: defaults).formatted(" Paris\r\n\t\n Marseille  ") == "Paris Marseille")
+    defaults.set(true, forKey: OCRSettings.preciseKey)
+    let direct = await captures.recognizeSelection(image)
+    #expect(direct == "Paris Marseille")
+    #expect(board.string(forType: .string) == direct)
+    #expect(captures.text == original)
+}

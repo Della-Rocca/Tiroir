@@ -4,6 +4,48 @@ import Testing
 @testable import Tiroir
 
 struct UpdateTests {
+    @Test func freshManifestAndArchiveUseTheSameCommit() async throws {
+        let revision = String(repeating: "abc01234", count: 5)
+        var paths = [String]()
+        let fetch: UpdateStore.Fetch = { request, limit in
+            let url = try #require(request.url)
+            #expect(url.scheme == "https")
+            #expect(!request.httpShouldHandleCookies)
+            paths.append(url.path)
+            if url.host == "api.github.com" {
+                #expect(request.value(forHTTPHeaderField: "Accept") == "application/vnd.github.sha")
+                #expect(request.value(forHTTPHeaderField: "Cache-Control") == "no-cache")
+                return Data("\(revision)\n".utf8)
+            }
+            #expect(url.host == "raw.githubusercontent.com")
+            #expect(url.pathComponents.contains(revision))
+            return Data(url.lastPathComponent.utf8)
+        }
+        let result = try await UpdateStore.manifest(fetch: fetch)
+        #expect(result.revision == revision)
+        #expect(result.data == Data("manifest.json".utf8))
+        _ = try await UpdateStore.download("Tiroir.zip", limit: 1024, revision: result.revision, fetch: fetch)
+        #expect(paths == ["/repos/Della-Rocca/Tiroir/commits/stable",
+                          "/Della-Rocca/Tiroir/\(revision)/Updates/manifest.json",
+                          "/Della-Rocca/Tiroir/\(revision)/Updates/Tiroir.zip"])
+    }
+
+    @Test(arguments: [nil, "../invalid", String(repeating: "a", count: 40)] as [String?])
+    func directManifestIfCommitIsUnavailable(_ response: String?) async throws {
+        let result = try await UpdateStore.manifest { request, _ in
+            let url = try #require(request.url)
+            if url.host == "api.github.com" {
+                guard let response else { throw UpdateError.unavailable }
+                return Data(response.utf8)
+            }
+            if url.path.contains(String(repeating: "a", count: 40)) { throw UpdateError.unavailable }
+            #expect(url.path == "/Della-Rocca/Tiroir/stable/Updates/manifest.json")
+            return Data("stable".utf8)
+        }
+        #expect(result.revision == nil)
+        #expect(result.data == Data("stable".utf8))
+    }
+
     @MainActor @Test func dailyChecksSurviveRelaunch() throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))

@@ -4,6 +4,35 @@ import Testing
 
 @MainActor
 struct PocketShelfTests {
+    @Test func clearEmptiesOnlyTheShelfAndKeepsOriginalsAvailable() throws {
+        let board = NSPasteboard.withUniqueName()
+        let pocket = Pocket(copyBoard: board)
+        let shelf = PocketShelf(pocket: pocket)
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer {
+            board.releaseGlobally()
+            pocket.cleanUp()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let original = folder.appending(path: "Plan.txt")
+        let bytes = Data("Relevé de terrain".utf8)
+        try bytes.write(to: original)
+        let link = try #require(URL(string: "https://example.test/plan"))
+        let temporary = try pocket.makeImage(bytes)
+        pocket.add([original, temporary])
+        shelf.stage([original, folder, temporary, link])
+        shelf.close()
+        shelf.clear()
+        #expect(shelf.items.isEmpty)
+        #expect(!shelf.isVisible)
+        #expect(pocket.items == [original, temporary])
+        #expect(try Data(contentsOf: original) == bytes)
+        #expect(try Data(contentsOf: temporary) == bytes)
+        shelf.stage([link])
+        #expect(shelf.items == [link])
+    }
+
     @Test func foldingTransfersOnlyTheRemainingFilesOnce() {
         let pocket = Pocket()
         let shelf = PocketShelf(pocket: pocket)
