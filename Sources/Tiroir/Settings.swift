@@ -4,6 +4,7 @@ import SwiftUI
 
 @MainActor
 final class SettingsWindow: NSWindowController, NSToolbarDelegate {
+    private static let contentSize = NSSize(width: 540, height: 478)
     private static let tools = NSToolbarItem.Identifier("menu")
     private static let keys = NSToolbarItem.Identifier("shortcuts")
     private static let options = NSToolbarItem.Identifier("options")
@@ -20,7 +21,7 @@ final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         self.notebook = notebook
         self.preferences = preferences
         self.shortcuts = shortcuts
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 478),
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: Self.contentSize),
                               styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         super.init(window: window)
         window.title = "Réglages de Tiroir"
@@ -74,16 +75,22 @@ final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         window.toolbar?.selectedItemIdentifier = id
         switch id {
         case Self.tools:
-            window.contentViewController = NSHostingController(rootView: MenuSettings(preferences: preferences))
+            showPage(MenuSettings(preferences: preferences), in: window)
         case Self.keys:
-            window.contentViewController = NSHostingController(rootView: ShortcutSettings(shortcuts: shortcuts))
+            showPage(ShortcutSettings(shortcuts: shortcuts), in: window)
         case Self.options:
-            window.contentViewController = NSHostingController(rootView: ToolSettings(notebook: notebook, clipboard: clipboard))
+            showPage(ToolSettings(notebook: notebook, clipboard: clipboard), in: window)
         case Self.updates:
-            window.contentViewController = NSHostingController(rootView: UpdateSettings(updater: updater))
+            showPage(UpdateSettings(updater: updater), in: window)
         default:
             break
         }
+    }
+
+    private func showPage<Page: View>(_ page: Page, in window: NSWindow) {
+        window.contentViewController = NSHostingController(rootView: page.frame(
+            width: Self.contentSize.width, height: Self.contentSize.height
+        ))
     }
 }
 
@@ -150,7 +157,6 @@ private struct UpdateSettings: View {
             }
             .padding(20)
         }
-        .frame(width: 540, height: 478)
         .alert("Installer la mise à jour ?", isPresented: $confirming) {
             Button("Annuler", role: .cancel) {}
             Button("Mettre à jour", role: .destructive) {
@@ -213,7 +219,6 @@ private struct MenuSettings: View {
             }
         }
         .padding(20)
-        .frame(width: 540, height: 478)
     }
 
     private func includes(_ tool: Tool, in selection: Binding<Set<Tool>>) -> Binding<Bool> {
@@ -251,7 +256,6 @@ private struct ShortcutSettings: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
         }
-        .frame(width: 540, height: 478)
         .alert("Ajouter ces raccourcis ?", isPresented: $confirming) {
             Button("Annuler", role: .cancel) {}
             Button("Ajouter") { apply(suggestions) }
@@ -325,10 +329,40 @@ private struct ShortcutSettings: View {
     }
 }
 
+struct CaptureDestinationSettings: View {
+    @AppStorage("capture.destination") private var destination = "downloads"
+
+    var body: some View {
+        Section("Capture d’écran") {
+            Picker("Enregistrement rapide", selection: $destination) {
+                Text("Téléchargements").tag("downloads")
+                Text("Bureau").tag("desktop")
+                Text("Images").tag("pictures")
+            }
+            Text("Dans l’éditeur, ⌘S enregistre l’image dans ce dossier.")
+                .toolHint()
+        }
+    }
+}
+
+struct ClipboardHistorySettings: View {
+    @ObservedObject var clipboard: ClipboardHistory
+
+    var body: some View {
+        Section("Presse-papiers") {
+            Toggle("Historique des copies", isOn: Binding(get: { clipboard.recording }, set: clipboard.setRecording))
+            Picker("Durée de conservation", selection: Binding(get: { clipboard.retention }, set: clipboard.setRetention)) {
+                ForEach(CopyRetention.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            Text("Les copies restent sur ce Mac. Réduire la durée retire aussitôt les copies trop anciennes. Les textes épinglés sont conservés.")
+                .toolHint()
+        }
+    }
+}
+
 private struct ToolSettings: View {
     let notebook: Notebook
-    @ObservedObject var clipboard: ClipboardHistory
-    @AppStorage("capture.destination") private var destination = "downloads"
+    let clipboard: ClipboardHistory
     @AppStorage("images.format") private var format = ImageFormat.webp.rawValue
     @AppStorage("images.quality") private var quality = 0.85
     @AppStorage("images.strip") private var strip = true
@@ -341,23 +375,8 @@ private struct ToolSettings: View {
                     AccessWindow.shared.present()
                 }
             }
-            Section("Capture d’écran") {
-                Picker("Enregistrement rapide", selection: $destination) {
-                    Text("Téléchargements").tag("downloads")
-                    Text("Bureau").tag("desktop")
-                    Text("Images").tag("pictures")
-                }
-                Text("Dans l’éditeur, ⌘C copie l’image et ⌘S l’enregistre dans ce dossier. La capture de texte (OCR) ne conserve que le texte.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            Section("Presse-papiers") {
-                Toggle("Historique des copies", isOn: Binding(get: { clipboard.recording }, set: clipboard.setRecording))
-                Picker("Conserver les copies pendant", selection: Binding(get: { clipboard.retention }, set: clipboard.setRetention)) {
-                    ForEach(CopyRetention.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                Text("Les textes et images restent sur ce Mac après la fermeture de Tiroir. Réduire la durée supprime aussitôt les copies trop anciennes. Les textes épinglés sont conservés.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
+            CaptureDestinationSettings()
+            ClipboardHistorySettings(clipboard: clipboard)
             AppleNotesSettings(notebook: notebook)
             Section("Images au prochain lancement") {
                 Picker("Format", selection: $format) {

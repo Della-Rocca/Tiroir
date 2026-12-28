@@ -30,12 +30,13 @@ struct ToolAction: View {
     let title: String
     let icon: String
     var alignment: Alignment = .leading
+    var height: CGFloat = 29
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Label(title, systemImage: icon)
-                .frame(maxWidth: .infinity, minHeight: 29, alignment: alignment)
+                .frame(maxWidth: .infinity, minHeight: height, alignment: alignment)
         }
         .buttonStyle(.bordered)
     }

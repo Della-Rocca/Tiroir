@@ -1,12 +1,26 @@
 #!/bin/zsh
 set -eu
 cd "${0:A:h}"
+publication="$HOME/Library/Application Support/Tiroir/Publication"
+if [[ ! -s "$publication/codesign-identity" || ! -s "$publication/codesign-requirement" ]]; then
+    echo "Publication annulée. Configurez le certificat et l’identité macOS de publication." >&2
+    exit 1
+fi
+requirement="$(< "$publication/codesign-requirement")"
+if [[ -z "$requirement" ]]; then
+    echo "Publication annulée. L’identité macOS de publication est vide." >&2
+    exit 1
+fi
 if ! xcrun --find swift >/dev/null 2>&1; then
     export DEVELOPER_DIR=/Library/Developer/CommandLineTools
 fi
 swift Scripts/SignUpdate.swift --check
 ./build.command test
-./build.command
+./build.command publication
+if ! /usr/bin/codesign --verify --strict "-R=$requirement" Tiroir.app; then
+    echo "Publication annulée. La signature de Tiroir ne correspond pas à l’identité de publication." >&2
+    exit 1
+fi
 mkdir -p Updates
 stage=$(mktemp -d "Updates/.publish.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT

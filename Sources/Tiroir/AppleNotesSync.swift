@@ -103,6 +103,16 @@ final class AppleNotesSync: ObservableObject {
         (try? loadJournal())?.links[pageID] != nil
     }
 
+    var hasFolder: Bool { (try? loadJournal())?.folderID != nil }
+
+    func openFolder() {
+        guard enabled, let folderID = try? loadJournal().folderID else { return }
+        Task {
+            do { try await client.openFolder(id: folderID) }
+            catch { status = .failed(error.localizedDescription) }
+        }
+    }
+
     func open(_ pageID: String) {
         guard enabled, let link = try? loadJournal().links[pageID] else { return }
         Task {

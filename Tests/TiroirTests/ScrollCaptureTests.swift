@@ -58,11 +58,10 @@ import Testing
     #expect(recognized.contains("Paris"))
     #expect(recognized.contains("Marseille"))
     #expect(captures.text == recognized)
-    #expect(captures.showingText)
     captures.copyImage()
     #expect(board.data(forType: .png) == output.png)
     captures.present(nil)
-    #expect(captures.last == nil && captures.text == nil && !captures.showingText)
+    #expect(captures.last == nil && captures.text == nil)
 }
 
 @MainActor private func makeScrollPage() throws -> CGImage {

@@ -4,6 +4,53 @@ import Testing
 
 @MainActor
 struct NoteFormatTests {
+    @Test func pasteUsesNoteFontAndKeepsEmphasis() throws {
+        _ = NSApplication.shared
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let sourceFont = try #require(NSFont(name: "TimesNewRomanPS-BoldItalicMT", size: 31))
+        let heading = NSAttributedString(string: "Relief", attributes: [
+            .font: sourceFont, .underlineStyle: NSUnderlineStyle.single.rawValue
+        ])
+        let rtf = try #require(heading.rtf(from: NSRange(location: 0, length: heading.length)))
+        #expect(board.setData(rtf, forType: .rtf))
+        let scroll = NoteTextView.scrollableTextView()
+        let editor = try #require(scroll.documentView as? NoteTextView)
+        editor.isRichText = true
+        editor.typingAttributes = NoteFormat.base
+        #expect(editor.readSelection(from: board))
+        #expect(editor.string == heading.string)
+        let attributes = editor.attributedString().attributes(at: 0, effectiveRange: nil)
+        let pastedFont = try #require(attributes[.font] as? NSFont)
+        #expect(pastedFont.familyName == NoteFormat.body.familyName)
+        #expect(pastedFont.pointSize == NoteFormat.body.pointSize)
+        #expect(NSFontManager.shared.traits(of: pastedFont).contains([.boldFontMask, .italicFontMask]))
+        #expect(attributes[.underlineStyle] as? Int == NSUnderlineStyle.single.rawValue)
+    }
+
+    @Test func bulletsContinueAndCanBeRemovedFromSelectedLines() {
+        _ = NSApplication.shared
+        let editor = NoteTextView(frame: NSRect(x: 0, y: 0, width: 350, height: 280))
+        editor.typingAttributes = NoteFormat.base
+        let commands = NoteCommands()
+        commands.editor = editor
+
+        commands.toggleBullets()
+        editor.insertText("Mur", replacementRange: editor.selectedRange())
+        editor.insertNewline(nil)
+        editor.insertText("Sol", replacementRange: editor.selectedRange())
+        editor.insertNewline(nil)
+        #expect(editor.string == "• Mur\n• Sol\n• ")
+        editor.insertNewline(nil)
+        #expect(editor.string == "• Mur\n• Sol\n")
+        #expect(NoteFormat.html(editor.attributedString()).contains("•&nbsp;Sol"))
+        #expect(NotesView.wordCount(editor.string) == 2)
+
+        editor.setSelectedRange(NSRange(location: 0, length: (editor.string as NSString).length))
+        commands.toggleBullets()
+        #expect(editor.string == "Mur\nSol\n")
+    }
+
     @Test func editingAndRestoringFormattedNote() throws {
         _ = NSApplication.shared
         let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)

@@ -16,20 +16,23 @@ struct Dashboard: View {
                     action("Prélever une couleur", .sample)
                 }
                 GridRow {
-                    ToolAction(title: "Mode Nettoyage", icon: "keyboard", alignment: .center, action: app.startCleaning)
-                        .gridCellColumns(2)
-                        .help("Bloquer le clavier et les clics pendant deux minutes. Appuyez sur les deux touches Maj pour quitter.")
+                    Button(action: app.startCleaning) {
+                        Label("Mode Nettoyage", systemImage: "keyboard")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .gridCellColumns(2)
+                    .help("Bloquer le clavier et les clics pendant deux minutes. Appuyez sur les deux touches Maj pour quitter.")
                 }
             }
-            Spacer(minLength: 0)
             Activity(notebook: app.notebook, clipboard: app.clipboard, pocket: app.pocket,
                      caffeine: app.caffeine) { app.tool = $0 }
-            Spacer(minLength: 0)
         }
     }
 
     private func action(_ title: String, _ action: LaunchAction) -> some View {
-        ToolAction(title: title, icon: action.symbol) { app.perform(action) }
+        ToolAction(title: title, icon: action.symbol, height: 33) { app.perform(action) }
     }
 }
 
@@ -42,20 +45,18 @@ private struct Activity: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            let count = notebook.pages.count
-            let singleNote = notebook.pages.first?.text.isEmpty == true ? "Écrire une note" : "1 note"
-            row(.notes, notebook.loadFailed ? "Lecture impossible" : (count > 1 ? "\(count) notes" : singleNote))
+            let count = notebook.pages.count(where: { $0.isStored || !$0.text.isEmpty })
+            row(.notes, notebook.loadFailed ? "Lecture impossible" : (count == 1 ? "1 note" : "\(count) notes"))
             Divider()
-            row(.clipboard, clipboard.accessBlocked ? "Accès bloqué" : (clipboard.recording ? quantity(clipboard.recent.count) : "Historique désactivé"))
+            let copies = clipboard.recent.count + clipboard.pins.count
+            row(.clipboard, clipboard.accessBlocked ? "Accès bloqué" : (copies == 1 ? "1 copie" : "\(copies) copies"))
             Divider()
-            row(.pocket, pocket.items.isEmpty ? "Déposer des fichiers" : quantity(pocket.items.count))
+            let files = pocket.items.count
+            let hasLinks = pocket.items.contains { !$0.isFileURL }
+            row(.pocket, hasLinks ? (files == 1 ? "1 lien" : "\(files) éléments") : (files == 1 ? "1 fichier" : "\(files) fichiers"))
             Divider()
             row(.caffeine, caffeine.active ? (caffeine.keepsDisplayAwake ? "Écran allumé" : "Mac éveillé") : "Veille automatique")
         }
-    }
-
-    private func quantity(_ count: Int) -> String {
-        count > 1 ? "\(count) éléments" : "\(count) élément"
     }
 
     private func row(_ tool: Tool, _ detail: String) -> some View {
@@ -63,10 +64,10 @@ private struct Activity: View {
             HStack {
                 Label(tool.menuTitle, systemImage: tool.icon)
                 Spacer()
-                Text(detail).foregroundStyle(.secondary)
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                Text(detail).monospacedDigit().foregroundStyle(.secondary)
             }
-            .frame(height: ToolLayout.rowHeight)
+            .font(.callout)
+            .frame(height: 27)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

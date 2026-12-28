@@ -2,25 +2,34 @@ import SwiftUI
 
 struct AppleNotesSettings: View {
     @ObservedObject private var sync: AppleNotesSync
+    private let pageID: String?
 
     @MainActor
-    init(notebook: Notebook) {
+    init(notebook: Notebook, pageID: String? = nil) {
         sync = notebook.appleNotes
+        self.pageID = pageID
     }
 
     var body: some View {
         Section("Notes") {
             Toggle("Synchroniser avec Notes iCloud", isOn: Binding(get: { sync.enabled }, set: sync.setEnabled))
-            Text("Les notes de Tiroir sur ce Mac seront copiées dans le dossier Tiroir du compte iCloud. Les notes de ce dossier seront aussi copiées sur ce Mac.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            Text(sync.enabled
+                 ? "Sur iPhone, ouvrez Notes › Dossiers › iCloud › Tiroir. La vue Tout iCloud réunit les notes de tous les dossiers."
+                 : "Copie les notes de ce Mac dans le dossier Tiroir de Notes iCloud et importe le texte des notes de ce dossier.")
+                .toolHint()
             if sync.enabled {
-                Button("Synchroniser maintenant") { sync.synchronize() }
-                    .disabled(sync.status == .running)
+                VStack(alignment: .leading, spacing: 8) {
+                    Button("Ouvrir le dossier Tiroir", systemImage: "folder") { sync.openFolder() }
+                        .disabled(!sync.hasFolder || sync.status == .running)
+                    if let pageID, sync.hasLinkedNote(pageID) {
+                        Button("Ouvrir la note dans Notes", systemImage: "note.text") { sync.open(pageID) }
+                            .disabled(sync.status == .running)
+                    }
+                    Button("Synchroniser maintenant", systemImage: "arrow.clockwise") { sync.synchronize() }
+                        .disabled(sync.status == .running)
+                }
                 if let message {
-                    Text(message)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    Text(message).toolHint()
                 }
             }
         }

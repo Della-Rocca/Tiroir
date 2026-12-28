@@ -31,6 +31,41 @@ struct InterfaceTests {
         }
     }
 
+    @Test func settingsToolbarKeepsTheWindowSizeOnEveryPage() async throws {
+        let application = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appending(path: "Tiroir-\(UUID())")
+        let domain = "local.tiroir.test.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer {
+            pasteboard.releaseGlobally()
+            defaults.removePersistentDomain(forName: domain)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let settings = SettingsWindow(updater: AppUpdater(defaults: defaults),
+                                      preferences: MenuPreferences(defaults: defaults),
+                                      shortcuts: GlobalShortcuts(defaults: defaults),
+                                      notebook: Notebook(directory: directory.appending(path: "Notes")),
+                                      clipboard: ClipboardHistory(board: pasteboard, directory: directory.appending(path: "Copies"),
+                                                                  defaults: defaults))
+        let window = try #require(settings.window)
+        let toolbar = try #require(window.toolbar)
+        window.orderFront(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(100))
+        let size = window.frame.size
+        #expect(toolbar.items.count == 4)
+
+        for item in toolbar.items {
+            let action = try #require(item.action)
+            #expect(application.sendAction(action, to: item.target, from: item))
+            window.contentView?.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(toolbar.selectedItemIdentifier == item.itemIdentifier)
+            #expect(window.frame.size == size, "La fenêtre change de taille dans l’onglet \(item.label).")
+        }
+    }
+
     private func key(_ value: String, modifiers: NSEvent.ModifierFlags) throws -> NSEvent {
         try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
                                      timestamp: 0, windowNumber: 0, context: nil, characters: value,

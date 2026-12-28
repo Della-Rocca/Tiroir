@@ -32,7 +32,6 @@ import Testing
     #expect(captures.last?.id == shot.id)
     #expect(captures.last?.png == image)
     #expect(captures.text == previousText)
-    #expect(captures.showingText)
 }
 
 @Test @MainActor func directOCRWithoutTextPreservesTheClipboardAndThePreviousCapture() async throws {

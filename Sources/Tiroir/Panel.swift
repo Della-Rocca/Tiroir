@@ -55,8 +55,16 @@ enum Tool: String, CaseIterable {
 
 struct Panel: View {
     @ObservedObject var app: Tiroir
-    @State private var noteReminderTitle: String?
+    @AppStorage("notes.selectedFile") private var selectedNote = ""
+    @State private var settingsOpen = false
     static let size = CGSize(width: 586, height: 492)
+
+    private var hasToolSettings: Bool {
+        switch app.tool {
+        case .notes, .capture, .clipboard: true
+        default: false
+        }
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -69,12 +77,26 @@ struct Panel: View {
                         .font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
-                    Toggle(isOn: $app.pinned) {
-                        Label("Garder ouvert", systemImage: app.pinned ? "pin.fill" : "pin")
+                    if hasToolSettings {
+                        Button(settingsOpen ? "Fermer les réglages" : "Réglages de « \(app.tool.menuTitle) »",
+                               systemImage: settingsOpen ? "xmark" : "gearshape") {
+                            settingsOpen.toggle()
+                        }
+                        .labelStyle(.iconOnly)
+                        .help(settingsOpen ? "Fermer les réglages" : "Réglages de « \(app.tool.menuTitle) »")
+                    } else if app.tool.isFileWorkspace {
+                        Toggle(isOn: $app.pinned) {
+                            Label("Garder ouvert", systemImage: app.pinned ? "pin.fill" : "pin")
+                        }
+                        .toggleStyle(.button)
+                        .labelStyle(.iconOnly)
+                        .help(app.pinned ? "Fermer le panneau en cliquant ailleurs" : "Garder le panneau ouvert")
                     }
-                    .toggleStyle(.button)
-                    .labelStyle(.iconOnly)
-                    .help(app.pinned ? "Fermer le panneau en cliquant ailleurs" : "Garder le panneau ouvert")
+                }
+                .contextMenu {
+                    if !app.tool.isFileWorkspace {
+                        Toggle("Garder le panneau ouvert", isOn: $app.pinned)
+                    }
                 }
                 Divider()
                 content
@@ -114,28 +136,57 @@ struct Panel: View {
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .environment(\.locale, Locale(identifier: "fr_FR"))
+        .onChange(of: app.tool) { settingsOpen = false }
+        .onChange(of: app.visible) {
+            if !app.visible { settingsOpen = false }
+        }
     }
 
     @ViewBuilder private var content: some View {
-        // Garder les brouillons, mais suspendre les listes et aperçus hors écran.
+        let showingSettings = settingsOpen && hasToolSettings
+        ZStack(alignment: .topLeading) {
+            availableTool
+                .opacity(showingSettings ? 0 : 1)
+                .disabled(showingSettings)
+                .accessibilityHidden(showingSettings)
+            if showingSettings { toolSettings }
+        }
+    }
+
+    @ViewBuilder private var availableTool: some View {
         switch app.tool {
         case .images, .pdf, .dashboard, .pocket, .capture, .clipboard:
             if app.visible { toolContent }
-        default: toolContent
+        default:
+            toolContent
         }
+    }
+
+    private var toolSettings: some View {
+        Form {
+            switch app.tool {
+            case .notes:
+                let page = app.notebook.pages.first { $0.id == selectedNote } ?? app.notebook.pages.first
+                AppleNotesSettings(notebook: app.notebook, pageID: page?.id)
+            case .capture:
+                CaptureDestinationSettings()
+            case .clipboard:
+                ClipboardHistorySettings(clipboard: app.clipboard)
+            default:
+                EmptyView()
+            }
+        }
+        .formStyle(.grouped)
     }
 
     @ViewBuilder private var toolContent: some View {
         switch app.tool {
-        case .notes: NotesView(notebook: app.notebook, visible: app.visible) { title in
-            noteReminderTitle = title
-            app.tool = .reminders
-        }
-        case .reminders: RemindersView(visible: app.visible, noteTitle: $noteReminderTitle)
+        case .notes: NotesView(notebook: app.notebook, visible: app.visible)
+        case .reminders: RemindersView(visible: app.visible)
         case .capture: CaptureView(captures: app.captures, take: app.capture)
         case .colors: ColorsView(sample: app.sample, backgroundSampleRequest: app.backgroundSampleRequest)
         case .clipboard:
-            ClipboardView(history: app.clipboard, visible: app.visible, didCopy: app.didCopy)
+            ClipboardView(history: app.clipboard, visible: app.visible, didCopy: app.didCopy) { settingsOpen = true }
         case .pocket:
             PocketView(pocket: app.pocket, choose: app.chooseInputs, send: app.send)
         case .caffeine:

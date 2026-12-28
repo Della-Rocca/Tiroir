@@ -4,6 +4,7 @@ struct ClipboardView: View {
     @ObservedObject var history: ClipboardHistory
     let visible: Bool
     let didCopy: () -> Void
+    let openSettings: () -> Void
     @State private var query = ""
     @State private var composing = false
     @State private var draft = ""
@@ -31,8 +32,10 @@ struct ClipboardView: View {
                 } else {
                     entries
                 }
-                Text("Le filtre peut manquer un mot de passe. Désactivez l’historique avant une copie sensible.")
-                    .toolHint()
+                if history.recording {
+                    Text("Le filtre peut manquer un mot de passe. Désactivez l’historique avant une copie sensible.")
+                        .toolHint()
+                }
             }
 
             if let error = history.error {
@@ -74,9 +77,9 @@ struct ClipboardView: View {
                 }
                 Button("Annuler") { confirmingClear = false }
             } else {
-                Toggle("Historique des copies", isOn: Binding(get: { history.recording }, set: history.setRecording))
-                    .toggleStyle(.switch)
-                    .help("Conserver les prochaines copies sur ce Mac pendant \(history.retention.title)")
+                if !history.recording, !history.recent.isEmpty || !history.pins.isEmpty {
+                    Text("Historique désactivé").foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button("Épingler un texte", systemImage: "plus") {
                     history.error = nil
@@ -100,7 +103,9 @@ struct ClipboardView: View {
                         title: history.recording ? "En attente d’une copie" : "Historique désactivé",
                         detail: history.recording
                             ? "Copiez du texte ou une image. Cliquez ensuite sur sa ligne pour le réutiliser."
-                            : "Activez l’historique pour garder les textes et images copiés sur ce Mac pendant \(history.retention.title).")
+                            : "Activez l’historique pour retrouver vos prochaines copies.") {
+            if !history.recording { Button("Réglages de l’historique", action: openSettings) }
+        }
     }
 
     private var entries: some View {

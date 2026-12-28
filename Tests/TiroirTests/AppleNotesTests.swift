@@ -143,6 +143,7 @@ struct AppleNotesTests {
 
 private actor TestAppleNotesClient: AppleNotesClient {
     func open(id: String) async throws {}
+    func openFolder(id: String) async throws {}
     private var folderID = "folder"
     private var notes: [String: AppleNotesRemoteNote] = [:]
     private var failAfterNextCreation = false

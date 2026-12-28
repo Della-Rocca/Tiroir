@@ -12,6 +12,8 @@ struct ColorsView: View {
     @State private var adjustments: [Role: ColorAdjustment] = [:]
     @AppStorage("colors.pairs") private var savedPairs = ""
     @State private var copied: Role?
+    @State private var editing: Role?
+    @State private var showDetails = false
     @FocusState private var focused: Role?
 
     private enum Role: Hashable {
@@ -27,48 +29,31 @@ struct ColorsView: View {
         let background = color(for: .background)
         let ratio = text.contrast(with: background)
 
-        ToolStack {
-            HStack(spacing: ToolLayout.gap) {
-                sampleButton(.text, title: "Prélever pour le texte")
-                sampleButton(.background, title: "Prélever pour le fond")
-                    .help("Prélever la couleur du fond (⌘⇧B)")
-            }
+        ScrollView {
+            VStack(alignment: .leading, spacing: ToolLayout.section) {
+                preview(text, on: background, ratio: ratio)
+                editor(.text, color: text)
+                editor(.background, color: background)
 
-            let ink = background.contrast(with: .white) > background.contrast(with: .black) ? HexColor.white : .black
-            let legend = ratio >= 4.5 ? text : ink
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(ratio >= 7 ? "AAA" : (ratio >= 4.5 ? "AA" : "Contraste faible"))
-                        .font(.title2.bold())
-                        .foregroundStyle(legend.swiftUIColor)
-                    Spacer()
-                    Text("\(ratio, format: .number.precision(.fractionLength(2)).rounded(rule: .down)) : 1")
-                        .font(.headline.monospacedDigit())
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .foregroundStyle(background.swiftUIColor)
-                        .background(legend.swiftUIColor, in: RoundedRectangle(cornerRadius: 6))
+                if let editing {
+                    adjustments(for: editing, text: text, background: background)
                 }
-                Text("Exemple de texte courant").font(.body)
-            }
-            .foregroundStyle(text.swiftUIColor)
-            .padding(.horizontal, 20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 90)
-            .background(background.swiftUIColor, in: RoundedRectangle(cornerRadius: 10))
-            .overlay {
-                RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(.quaternary)
-                    .allowsHitTesting(false)
-            }
-            .accessibilityHidden(true)
 
-            contrastSummary(ratio)
+                Divider()
+                HStack {
+                    Toggle("Détails WCAG", isOn: $showDetails)
+                        .toggleStyle(.button)
+                    Spacer()
+                    Button("Inverser le texte et le fond", systemImage: "arrow.up.arrow.down") {
+                        swap(text, background)
+                    }
+                    .labelStyle(.iconOnly)
+                    .help("Inverser le texte et le fond")
+                    palette(text, background)
+                }
 
-            HStack(alignment: .top, spacing: ToolLayout.gap) {
-                editor(.text, color: text, against: background, ratio: ratio)
-                editor(.background, color: background, against: text, ratio: ratio)
+                if showDetails { contrastSummary(ratio) }
             }
-            palette(text, background)
         }
         .controlSize(.small)
         .onChange(of: backgroundSampleRequest) { pick(.background) }
@@ -81,15 +66,50 @@ struct ColorsView: View {
                 try await Task.sleep(for: .seconds(1.3))
                 copied = nil
             } catch {
-                // A new copy action or a closed view cancels the feedback.
+                // Une nouvelle copie remplace le retour précédent.
             }
         }
     }
 
-    private func sampleButton(_ role: Role, title: String) -> some View {
-        ToolAction(title: title, icon: "eyedropper", alignment: .center) {
-            pick(role)
+    private func preview(_ text: HexColor, on background: HexColor, ratio: Double) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Exemple de texte")
+                .font(.title2.weight(.medium))
+                .foregroundStyle(text.swiftUIColor)
+                .padding(16)
+                .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
+                .background(background.swiftUIColor, in: RoundedRectangle(cornerRadius: 8))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8).strokeBorder(.quaternary)
+                        .allowsHitTesting(false)
+                }
+                .accessibilityHidden(true)
+
+            HStack(alignment: .firstTextBaseline) {
+                Text("\(ratio, format: .number.precision(.fractionLength(2)).rounded(rule: .down)) : 1")
+                    .font(.headline.monospacedDigit())
+                    .accessibilityLabel("Rapport de contraste")
+                    .accessibilityValue(ratio.formatted(.number.precision(.fractionLength(2)).rounded(rule: .down)) + " pour 1")
+                Spacer(minLength: 4)
+                Text(contrastLabel(ratio))
+                    .foregroundStyle(.secondary)
+                    .font(.callout)
+            }
         }
+    }
+
+    private func contrastLabel(_ ratio: Double) -> String {
+        if ContrastLevel.aaa.passes(ratio, largeText: false) { return "AAA pour le texte courant" }
+        if ContrastLevel.aa.passes(ratio, largeText: false) { return "AA pour le texte courant" }
+        if ContrastLevel.aa.passes(ratio, largeText: true) { return "AA pour le grand texte" }
+        return "Contraste insuffisant"
+    }
+
+    private func swap(_ text: HexColor, _ background: HexColor) {
+        let textAdjustment = adjustments[.text]
+        let backgroundAdjustment = adjustments[.background]
+        set(background, for: .text, adjustment: backgroundAdjustment)
+        set(text, for: .background, adjustment: textAdjustment)
     }
 
     private func pick(_ role: Role) {
@@ -102,67 +122,40 @@ struct ColorsView: View {
         let current = text.hex + " " + background.hex
         let pairs = savedPairs.split(separator: "|").map(String.init)
         let saved = pairs.contains(current)
-        return HStack {
-            Button(saved ? "Retirer la paire" : "Enregistrer la paire",
+        return Menu("Palette") {
+            Button(saved ? "Retirer cette paire" : "Enregistrer cette paire",
                    systemImage: saved ? "bookmark.fill" : "bookmark") {
                 savedPairs = (saved ? pairs.filter { $0 != current } : [current] + pairs).joined(separator: "|")
             }
-            .help("Conserver ensemble les couleurs du texte et du fond sur ce Mac")
-            Spacer()
-            Menu("Palette (\(pairs.count))") {
-                ForEach(pairs, id: \.self) { pair in
-                    let values = pair.split(separator: " ")
-                    if values.count == 2, let first = HexColor(hex: String(values[0])),
-                       let second = HexColor(hex: String(values[1])) {
-                        Button("\(first.hex) sur \(second.hex)") {
-                            set(first, for: .text)
-                            set(second, for: .background)
-                        }
+            if !pairs.isEmpty { Divider() }
+            ForEach(pairs, id: \.self) { pair in
+                let values = pair.split(separator: " ")
+                if values.count == 2, let first = HexColor(hex: String(values[0])),
+                   let second = HexColor(hex: String(values[1])) {
+                    Button("\(first.hex) sur \(second.hex)") {
+                        set(first, for: .text)
+                        set(second, for: .background)
                     }
                 }
             }
-            .fixedSize()
-            .disabled(pairs.isEmpty)
         }
+        .fixedSize()
     }
 
     private func contrastSummary(_ ratio: Double) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Contraste WCAG").font(.caption).foregroundStyle(.secondary)
-                Text(ratio >= 7 ? "Renforcé" : (ratio >= 4.5 ? "Conforme" : "Insuffisant"))
-                    .font(.headline)
-                    .accessibilityValue(ratio.formatted(.number.precision(.fractionLength(2)).rounded(rule: .down)))
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+            GridRow {
+                Text("Texte courant")
+                contrastResult(ratio, level: .aa, largeText: false)
+                contrastResult(ratio, level: .aaa, largeText: false)
             }
-            .accessibilityElement(children: .combine)
-
-            Spacer(minLength: 4)
-
-            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 3) {
-                GridRow {
-                    Text("Texte courant")
-                    contrastResult(ratio, level: .aa, largeText: false)
-                    contrastResult(ratio, level: .aaa, largeText: false)
-                }
-                GridRow {
-                    Text("Grand texte")
-                    contrastResult(ratio, level: .aa, largeText: true)
-                    contrastResult(ratio, level: .aaa, largeText: true)
-                }
+            GridRow {
+                Text("Grand texte")
+                contrastResult(ratio, level: .aa, largeText: true)
+                contrastResult(ratio, level: .aaa, largeText: true)
             }
-            .font(.caption)
-
-            Button("Inverser le texte et le fond", systemImage: "arrow.left.arrow.right") {
-                let text = color(for: .text)
-                let background = color(for: .background)
-                let textAdjustment = adjustments[.text]
-                let backgroundAdjustment = adjustments[.background]
-                set(background, for: .text, adjustment: backgroundAdjustment)
-                set(text, for: .background, adjustment: textAdjustment)
-            }
-            .labelStyle(.iconOnly)
-            .help("Inverser le texte et le fond")
         }
+        .font(.callout)
     }
 
     private func contrastResult(_ ratio: Double, level: ContrastLevel, largeText: Bool) -> some View {
@@ -175,30 +168,26 @@ struct ColorsView: View {
             .help("\(size), \(level.rawValue) \(result)")
     }
 
-    private func editor(_ role: Role, color: HexColor, against other: HexColor, ratio: Double) -> some View {
+    private func editor(_ role: Role, color: HexColor) -> some View {
         let invalid = drafts[role].map { HexColor(hex: $0) == nil } ?? false
-        let adjustment = currentAdjustment(for: role, color: color)
 
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: ToolLayout.gap) {
                 Text(role.title)
                     .font(.callout.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 4)
-                Button("Corriger AA") {
-                    set(color.adjustedForAA(against: other), for: role)
-                }
-                .disabled(ContrastLevel.aa.passes(ratio, largeText: false))
-                .accessibilityLabel("Corriger le contraste AA en modifiant la couleur \(role.target)")
-                .help("Ajuster la couleur \(role.target) pour atteindre 4,5:1")
-            }
+                    .frame(width: 42, alignment: .leading)
 
-            HStack(spacing: 5) {
-                Circle()
-                    .fill(color.swiftUIColor)
-                    .overlay { Circle().strokeBorder(.quaternary) }
-                    .frame(width: 20, height: 20)
-                    .accessibilityHidden(true)
+                Button {
+                    editing = editing == role ? nil : role
+                } label: {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(color.swiftUIColor)
+                        .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.quaternary) }
+                        .frame(width: 24, height: 18)
+                }
+                .accessibilityLabel("Ajuster la couleur \(role.target)")
+                .accessibilityAddTraits(editing == role ? .isSelected : [])
+                .help("Ajuster la couleur \(role.target)")
 
                 TextField(role.title, text: draft(for: role), prompt: Text("#RRGGBB"))
                     .textFieldStyle(.roundedBorder)
@@ -207,8 +196,11 @@ struct ColorsView: View {
                     .focused($focused, equals: role)
                     .onSubmit { normalize(role) }
                     .accessibilityLabel("Code HEX \(role.target)")
-                    .accessibilityHint("Saisir six chiffres hexadécimaux")
                     .help("Format #RRGGBB")
+
+                Button("Prélever la couleur \(role.target)", systemImage: "eyedropper") { pick(role) }
+                    .labelStyle(.iconOnly)
+                    .help(role == .background ? "Prélever la couleur du fond (⌘⇧B)" : "Prélever la couleur du texte")
 
                 Button(
                     copied == role ? "Code HEX \(role.target) copié" : "Copier le code HEX \(role.target)",
@@ -217,12 +209,25 @@ struct ColorsView: View {
                     NSPasteboard.general.clearContents()
                     if NSPasteboard.general.setString(color.hex, forType: .string) { copied = role }
                 }
+                .labelStyle(.iconOnly)
                 .disabled(invalid)
                 .help("Copier le code HEX \(role.target)")
             }
-            .labelStyle(.iconOnly)
 
-            VStack(alignment: .leading, spacing: 5) {
+            if invalid {
+                Label("Saisissez un code HEX à six chiffres.", systemImage: "exclamationmark.circle")
+                    .toolHint()
+            }
+        }
+    }
+
+    private func adjustments(for role: Role, text: HexColor, background: HexColor) -> some View {
+        let color = role == .text ? text : background
+        let other = role == .text ? background : text
+        let adjustment = currentAdjustment(for: role, color: color)
+        return GroupBox {
+            VStack(alignment: .leading, spacing: 7) {
+                Text("Couleur \(role.target)").font(.headline)
                 adjustmentRow("Teinte", role: role, channel: \.hue,
                               colors: (0...6).map { Color(hue: Double($0) / 6, saturation: 1, brightness: 1) })
                 adjustmentRow("Saturation", role: role, channel: \.saturation,
@@ -230,17 +235,13 @@ struct ColorsView: View {
                                        Color(hue: adjustment.hue, saturation: 1, brightness: adjustment.brightness)])
                 adjustmentRow("Luminosité", role: role, channel: \.brightness,
                               colors: [.black, Color(hue: adjustment.hue, saturation: adjustment.saturation, brightness: 1)])
+                if !ContrastLevel.aa.passes(color.contrast(with: other), largeText: false) {
+                    Button("Corriger le contraste AA") { set(color.adjustedForAA(against: other), for: role) }
+                        .help("Ajuster la couleur \(role.target) pour atteindre 4,5:1")
+                }
             }
-
-            if invalid {
-                Label("HEX invalide", systemImage: "exclamationmark.circle")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Code HEX invalide. La dernière couleur valide est utilisée.")
-                    .help("Saisir six chiffres hexadécimaux. La dernière couleur valide est utilisée.")
-            }
+            .padding(4)
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private func adjustmentRow(

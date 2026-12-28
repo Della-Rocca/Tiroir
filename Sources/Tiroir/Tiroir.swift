@@ -160,7 +160,6 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
 
     func show(relativeTo anchor: NSView?) {
         guard !usingScreen else { return }
-        if tool == .capture { captures.refreshPreview() }
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
         NSApp.activate()
         if visible, let panelWindow, panelWindow.isVisible {

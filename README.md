@@ -17,7 +17,7 @@ Ouvrez **Réglages…** en bas de la barre latérale. Dans **Barre des menus**, 
 
 ## Régler les outils
 
-Dans **Réglages… > Outils**, choisissez le dossier d’enregistrement des captures parmi Téléchargements, Bureau ou Images. Les préférences Images (format, qualité, métadonnées) et PDF (compression par défaut) s’appliquent au prochain lancement.
+La roue dentée de **Notes**, **Presse-papiers** et **Capture** ouvre les réglages de l’outil. Dans **Capture**, choisissez Téléchargements, Bureau ou Images pour l’enregistrement rapide. Les préférences Images (format, qualité, métadonnées) et PDF (compression par défaut) s’appliquent au prochain lancement.
 
 ## Configurer les raccourcis
 
@@ -39,10 +39,10 @@ Le bas du panneau indique la charge du processeur, la mémoire utilisée et l’
 
 ## Outils
 
-- **Notes** s’ouvre sur une note vide à la première utilisation. Chaque pastille porte le numéro de la note dans la rangée. La note active prend la couleur d’accent du Mac. Le bouton **Créer un rappel** préremplit le titre dans Rappels avec la première ligne non vide de la note. Vérifiez la liste et cliquez sur **Ajouter**. Les notes se renumérotent après une suppression, sans changer de nom sur le disque. Cliquez sur une pastille pour changer de note, sur **+** pour en ajouter une ou sur la corbeille pour supprimer la note active. Si vous supprimez la dernière note, vous retrouvez une page vide. La corbeille du Mac permet de récupérer une note supprimée. Les anciens fichiers numérotés restent accessibles. Les fichiers sont enregistrés automatiquement dans `~/Library/Application Support/Tiroir/Notes/`. Quittez Tiroir avant de les modifier dans un autre éditeur.
+- **Notes** s’ouvre sur une note vide à la première utilisation. Chaque pastille porte le numéro de la note dans la rangée. La note active prend la couleur d’accent du Mac. Les notes se renumérotent après une suppression, sans changer de nom sur le disque. Cliquez sur une pastille pour changer de note, sur **+** pour en ajouter une ou sur la corbeille pour supprimer la note active. Si vous supprimez la dernière note, vous retrouvez une page vide. La corbeille du Mac permet de récupérer une note supprimée. Les anciens fichiers numérotés restent accessibles. Les fichiers sont enregistrés automatiquement dans `~/Library/Application Support/Tiroir/Notes/`. Quittez Tiroir avant de les modifier dans un autre éditeur.
 - **Rappels** affiche les rappels à terminer dans la liste choisie. Cliquez sur **Autoriser l’accès** pour connecter l’app Rappels du Mac. Pour retrouver les rappels sur iPhone, choisissez une liste iCloud du même compte, avec Rappels activé sur les deux appareils. Cliquez au milieu de la liste vide ou sous le dernier rappel, saisissez son titre puis appuyez sur Entrée. **Date** ajoute une échéance et **Heure** active une alerte.
-- **Capture** propose une zone, une fenêtre, l’écran principal, la reconnaissance de texte et la capture défilante. macOS peut demander l’autorisation d’enregistrer l’écran.
-- **Couleurs** compare deux couleurs prélevées à la pipette ou saisies au format HEX. Utilisez **Prélever pour le texte**, puis **Prélever pour le fond** ou **⌘⇧B** dans ce panneau. Après chaque prélèvement, Tiroir revient sur l’aperçu et indique le rapport de contraste et les résultats WCAG AA et AAA pour deux tailles de texte. Ajustez la teinte, la saturation et la luminosité de chaque couleur. **Corriger AA** modifie la couleur choisie pour atteindre au moins 4,5:1 pour le texte courant. Utilisez **Enregistrer la paire** pour conserver les deux couleurs sur le Mac. Pour les retrouver, ouvrez **Palette**.
+- **Capture** propose une zone, une fenêtre, l’écran principal, la reconnaissance de texte et la capture défilante. Les captures d’image s’ouvrent dans l’éditeur. Cliquez sur **Rouvrir la dernière capture** pour y revenir. macOS peut demander l’autorisation d’enregistrer l’écran.
+- **Couleurs** compare la couleur du texte et du fond. Saisissez les codes HEX ou utilisez les pipettes. **⌘⇧B** prélève la couleur du fond. Cliquez sur un échantillon pour régler la teinte, la saturation ou la luminosité, ou pour corriger le contraste à 4,5:1. **Détails WCAG** affiche les résultats AA et AAA. Le menu **Palette** enregistre et restaure les paires.
 - **Presse-papiers** retrouve les textes et les images copiés sur le Mac. Vous pouvez aussi y épingler vos propres textes.
 - **Poche** garde des fichiers, des dossiers, des images et des liens à portée de main jusqu’à la fermeture de Tiroir.
 - **Caféine** empêche la mise en veille automatique du Mac pour une durée donnée ou jusqu’à la fin d’une activité.
@@ -53,11 +53,11 @@ Les raccourcis du panneau restent fixes, même avec des favoris. **⌘5** revien
 
 ## Retrouver les notes sur les appareils Apple
 
-Dans une note, utilisez **Aa** pour transformer un paragraphe en titre ou revenir au texte courant. Utilisez **⌘B** pour le gras et **⌘I** pour l’italique. Le bouton de tableau insère trois lignes et deux à quatre colonnes sous le paragraphe courant. La mise en forme est enregistrée dans un attribut étendu du fichier texte local.
+Dans une note, utilisez **Aa** pour transformer un paragraphe en titre ou revenir au texte courant. Utilisez **⌘B** pour le gras et **⌘I** pour l’italique. Le collage reprend la police de la note et conserve les styles du texte. Cliquez sur **Liste à puces** pour modifier le paragraphe ou les lignes sélectionnées. Entrée ajoute une puce et Entrée sur une puce vide termine la liste. Le bouton de tableau insère trois lignes et deux à quatre colonnes sous le paragraphe courant. La mise en forme est enregistrée dans un attribut étendu du fichier texte local.
 
-Dans la barre de mise en forme, choisissez **Notes iCloud > Relier à Notes iCloud…**. Vous pouvez aussi ouvrir **Réglages… > Outils > Notes** et activer **Synchroniser avec Notes iCloud**, puis autorisez Tiroir à contrôler Notes. Le dossier **Tiroir** se trouve dans la section iCloud de Notes. Activez [Notes iCloud sur vos appareils](https://support.apple.com/fr-fr/guide/icloud/-mm8685520792/icloud) avec le même compte Apple.
+Dans **Notes** de Tiroir, cliquez sur la roue dentée et activez **Synchroniser avec Notes iCloud**, puis autorisez Tiroir à contrôler Notes. **Ouvrir le dossier Tiroir** affiche ce dossier dans l’app Notes du Mac. Sur iPhone, choisissez **Notes > Dossiers > iCloud > Tiroir**. La vue **Tout iCloud** regroupe les notes de tous les dossiers. Activez [Notes iCloud sur vos appareils](https://support.apple.com/fr-fr/guide/icloud/-mm8685520792/icloud) avec le même compte Apple.
 
-À l’activation, Tiroir copie les notes locales non vides et importe le texte des notes accessibles de ce dossier. La synchronisation reprend à l’ouverture de Notes dans Tiroir, après une modification locale et toutes les 45 secondes pendant la consultation. Utilisez **Synchroniser maintenant** pour la relancer. Tiroir envoie les styles et les tableaux en HTML. Notes peut adapter ce rendu. Pour modifier un tableau natif ou consulter les pièces jointes, choisissez **Notes iCloud > Ouvrir dans Notes** une fois la note synchronisée.
+À l’activation, Tiroir copie les notes locales non vides et importe le texte des notes accessibles de ce dossier. La synchronisation reprend à l’ouverture de Notes dans Tiroir, après une modification locale et toutes les 45 secondes pendant la consultation. Utilisez **Synchroniser maintenant** pour la relancer. Tiroir envoie les styles et les tableaux en HTML. Notes peut adapter ce rendu. Pour modifier un tableau natif ou consulter les pièces jointes, choisissez **Ouvrir la note dans Notes** dans les réglages de l’outil, une fois la note synchronisée.
 
 Tiroir garde les pièces jointes dans Notes. Si une note existe déjà dans Notes ou si les deux versions ont changé, modifier sa copie locale peut créer une seconde note pour préserver l’original. Les suppressions restent propres à chaque app. Désactiver la synchronisation conserve les copies des deux côtés.
 
@@ -79,7 +79,7 @@ Poche conserve les chemins des fichiers et dossiers, ainsi que les liens web. Si
 
 **Images** et **PDF** restent ouverts par défaut quand vous passez au Finder. Glissez un ou plusieurs fichiers sur le panneau, puis ajoutez-en d’autres de la même façon. Le volet de Poche ne s’ouvre pas automatiquement pendant ce temps. Vous pouvez toujours déposer un fichier sur son icône.
 
-Cliquez sur l’épingle pour fermer le panneau au prochain clic extérieur. Images et PDF partagent ce réglage jusqu’à la fermeture de Tiroir. Les autres outils gardent leur propre réglage.
+Cliquez sur l’épingle pour fermer le panneau au prochain clic extérieur. Images et PDF partagent ce réglage jusqu’à la fermeture de Tiroir. Pour les autres outils, faites un clic secondaire sur le titre du panneau pour accéder à **Garder le panneau ouvert**.
 
 - Dans **Images**, choisissez JPEG, PNG, HEIC ou WebP. Réglez la qualité pour les formats avec perte. **Limiter le grand côté** conserve les proportions sans agrandir les petites images. Les métadonnées d’origine sont supprimées par défaut. Si vous décochez cette option, seules les données compatibles avec le format choisi sont reprises. Les images animées sont exportées sous forme d’image fixe.
 - Dans **PDF**, les flèches changent l’ordre des pages. Un clic droit place une page au début ou à la fin. La croix retire la page de la sélection. Choisissez ensuite l’opération. La compression conserve le texte sélectionnable. Le gain de poids dépend du document. Pour un PDF complet déjà optimisé, Tiroir conserve la version la plus légère.
@@ -97,13 +97,13 @@ Lors d’un export dans **Images** ou **PDF**, le bouton **Caféine** suspend la
 
 ## Retrouver une copie
 
-Dans **Presse-papiers**, activez **Historique des copies** pour conserver les prochaines copies. L’option est désactivée au départ. Tiroir mémorise votre choix et ignore le contenu déjà présent au lancement ou à la reprise après une pause.
+Dans les réglages de **Presse-papiers**, activez **Historique des copies** pour conserver les prochaines copies. L’option est désactivée au départ. Tiroir mémorise votre choix et ignore le contenu déjà présent au lancement ou à la reprise après une pause.
 
 Recherchez un texte ou repérez une image grâce à sa vignette. Cliquez sur la ligne pour la remettre dans le presse-papiers, puis collez avec **⌘V**. Une coche confirme la copie avant la fermeture du panneau. Si le panneau est épinglé, il reste ouvert. La croix retire une copie. La corbeille vide les copies récentes après confirmation, sans toucher aux textes épinglés ni au presse-papiers du Mac.
 
 Cliquez sur l’épingle d’un texte ou sur **Épingler un texte** pour en saisir un directement, même si l’historique est désactivé. Tiroir enregistre jusqu’à 100 textes épinglés en clair dans `~/Library/Application Support/Tiroir/Copies/Epingles.json`. Cliquez de nouveau sur l’épingle pour retirer le texte du fichier. Si l’historique est actif, le texte rejoint les copies récentes.
 
-Dans **Réglages… > Outils > Presse-papiers**, choisissez une durée de 1, 3, 6 ou 12 heures, ou de 1, 2 ou 3 jours. Chaque copie récente expire après 24 heures par défaut, même si l’historique est en pause. Si Tiroir est fermé à cette échéance, il supprime les éléments expirés au lancement suivant. Réduire la durée retire immédiatement les copies trop anciennes.
+Dans les réglages de **Presse-papiers**, choisissez une durée de 1, 3, 6 ou 12 heures, ou de 1, 2 ou 3 jours. Chaque copie récente expire après 24 heures par défaut, même si l’historique est en pause. Si Tiroir est fermé à cette échéance, il supprime les éléments expirés au lancement suivant. Réduire la durée retire immédiatement les copies trop anciennes.
 
 Tiroir garde au maximum 40 copies récentes et 48 Mio. Il accepte les textes jusqu’à 64 Kio et les images PNG, TIFF, JPEG, GIF, BMP ou WebP jusqu’à 16 Mio et 32 millions de pixels. Les images sont enregistrées en PNG fixe. Copiez le contenu de l’image dans une app ou un navigateur. Les fichiers copiés dans le Finder et leurs aperçus sont ignorés.
 
@@ -164,7 +164,7 @@ La recherche se fait sans compte GitHub. Tiroir vérifie la signature Ed25519 du
 
 Sur le Mac de publication, modifiez les deux champs de `Resources/Info.plist`. Utilisez un entier croissant pour `CFBundleVersion` (par exemple `19` après `18`) et le numéro visible pour `CFBundleShortVersionString` (par exemple `0.18.1`). Lancez `./publish.command`. Après les tests et la compilation, validez les modifications du code et les deux fichiers de `Updates/` dans le même commit. Poussez la branche `stable` sur GitHub.
 
-Pour conserver une identité macOS stable, placez le nom complet du certificat **Developer ID Application** dans `~/Library/Application Support/Tiroir/Publication/codesign-identity` sur le Mac de publication. Utilisez le même certificat à chaque compilation. Si ce fichier existe et que le certificat est indisponible, la compilation s’arrête. Sans ce fichier, la signature reste locale et les autorisations peuvent être redemandées. Le passage à une nouvelle identité peut nécessiter une nouvelle validation dans Réglages Système.
+Sur le Mac de publication, conservez le nom du certificat dans `~/Library/Application Support/Tiroir/Publication/codesign-identity` et l’expression d’identité macOS dans `codesign-requirement`, dans le même dossier. Cette expression est la partie qui suit `designated =>` dans la sortie de `codesign -d -r- Tiroir.app` sur une app signée avec le certificat choisi. Le script vérifie que la version correspond à cette identité avant de créer le ZIP. Les utilisateurs qui passent d’une version à signature ad hoc à cette identité peuvent devoir confirmer de nouveau l’accès dans Réglages Système une fois.
 
 La clé privée est dans `~/Library/Application Support/Tiroir/Publication/signature.key`. Conservez une sauvegarde chiffrée hors du dépôt. Sa perte empêche de signer les mises à jour pour les installations existantes.
 
@@ -181,6 +181,8 @@ open Tiroir.app
 ```
 
 Le script de compilation crée une app signée localement pour ce Mac. Quittez la version en cours avant de la remplacer. Les essais utilisent Swift Testing, des données temporaires et un presse-papiers de test distinct de celui du Mac. Ils ne demandent aucun accès aux rappels ni à l’écran.
+
+Si une identité de signature locale est déjà installée, placez son nom dans `~/Library/Application Support/Tiroir/Signature locale/codesign-identity`. `./build.command` utilisera ce certificat pour conserver la même identité macOS d’une compilation à l’autre. `./publish.command` utilise la configuration du dossier `Publication`.
 
 ### Interface des mini-apps
 

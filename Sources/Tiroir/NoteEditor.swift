@@ -23,6 +23,45 @@ final class NoteCommands {
         changeFonts(range) { _ in normal ? NoteFormat.body : NoteFormat.title }
     }
 
+    func toggleBullets() {
+        guard let editor, let storage = editor.textStorage else { return }
+        editor.window?.makeFirstResponder(editor)
+        let selection = editor.selectedRange()
+        let text = storage.string as NSString
+        let selectedText = NSRange(location: selection.location, length: max(0, selection.length - 1))
+        let range = text.paragraphRange(for: selectedText)
+        var paragraphs: [NSRange] = []
+        var start = range.location
+        repeat {
+            let paragraph = text.paragraphRange(for: NSRange(location: start, length: 0))
+            paragraphs.append(paragraph)
+            start = NSMaxRange(paragraph)
+        } while start < NSMaxRange(range)
+
+        let remove = paragraphs.allSatisfy { text.substring(with: $0).hasPrefix(NoteTextView.bullet) }
+        let prefixLength = NoteTextView.bullet.utf16.count
+        let replacement = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: range))
+        var delta = 0
+        for paragraph in paragraphs.reversed() {
+            let offset = paragraph.location - range.location
+            let hasBullet = text.substring(with: paragraph).hasPrefix(NoteTextView.bullet)
+            if remove {
+                replacement.deleteCharacters(in: NSRange(location: offset, length: prefixLength))
+                delta -= prefixLength
+            } else if !hasBullet {
+                let attributes = paragraph.length > 0 ? storage.attributes(at: paragraph.location, effectiveRange: nil) : editor.typingAttributes
+                replacement.insert(NSAttributedString(string: NoteTextView.bullet, attributes: attributes), at: offset)
+                delta += prefixLength
+            }
+        }
+        editor.insertText(replacement, replacementRange: range)
+        if selection.length == 0 {
+            editor.setSelectedRange(NSRange(location: max(range.location, selection.location + delta), length: 0))
+        } else {
+            editor.setSelectedRange(NSRange(location: range.location, length: replacement.length))
+        }
+    }
+
     private func changeFonts(_ range: NSRange, transform: (NSFont) -> NSFont) {
         guard let editor, let storage = editor.textStorage else { return }
         editor.window?.makeFirstResponder(editor)
@@ -63,6 +102,51 @@ final class NoteCommands {
     }
 }
 
+final class NoteTextView: NSTextView {
+    static let bullet = "• "
+
+    override func paste(_ sender: Any?) {
+        if !pasteRichText(from: .general) { super.paste(sender) }
+    }
+
+    override func readSelection(from pasteboard: NSPasteboard) -> Bool {
+        pasteRichText(from: pasteboard) || super.readSelection(from: pasteboard)
+    }
+
+    private func pasteRichText(from pasteboard: NSPasteboard) -> Bool {
+        let value = pasteboard.data(forType: .rtf).flatMap { NSAttributedString(rtf: $0, documentAttributes: nil) }
+            ?? pasteboard.data(forType: .rtfd).flatMap { NSAttributedString(rtfd: $0, documentAttributes: nil) }
+            ?? pasteboard.data(forType: .html).flatMap { NSAttributedString(html: $0, documentAttributes: nil) }
+        guard let value else { return false }
+        let size = (typingAttributes[.font] as? NSFont)?.pointSize ?? NoteFormat.body.pointSize
+        let content = NoteFormat.normalizedPaste(value, size: size)
+        guard content.length > 0 else { return true }
+        insertText(content, replacementRange: selectedRange())
+        return true
+    }
+
+    override func insertNewline(_ sender: Any?) {
+        let selection = selectedRange()
+        let text = string as NSString
+        let line = text.lineRange(for: selection)
+        let body = text.substring(with: line).trimmingCharacters(in: .newlines)
+        let isHeading = ((typingAttributes[.font] as? NSFont)?.pointSize ?? 0) >= 20
+        if body.hasPrefix(Self.bullet), selection.length == 0 {
+            if body.dropFirst(Self.bullet.count).allSatisfy(\.isWhitespace) {
+                insertText("", replacementRange: NSRange(location: line.location, length: body.utf16.count))
+                return
+            }
+            if selection.location >= line.location + Self.bullet.utf16.count {
+                super.insertNewline(sender)
+                if isHeading { typingAttributes[.font] = NoteFormat.body }
+                insertText(Self.bullet, replacementRange: selectedRange())
+                return
+            }
+        }
+        super.insertNewline(sender)
+        if isHeading { typingAttributes[.font] = NoteFormat.body }
+    }
+}
 struct NoteEditor: NSViewRepresentable {
     let page: Notebook.Page
     let commands: NoteCommands
@@ -76,20 +160,13 @@ struct NoteEditor: NSViewRepresentable {
             changed(NSAttributedString(attributedString: editor.attributedString()))
         }
 
-        func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-            guard selector == #selector(NSResponder.insertNewline(_:)),
-                  let font = textView.typingAttributes[.font] as? NSFont, font.pointSize >= 20 else { return false }
-            textView.insertNewline(nil)
-            textView.typingAttributes[.font] = NoteFormat.body
-            return true
-        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(changed) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSTextView.scrollableTextView()
-        let editor = scroll.documentView as! NSTextView
+        let scroll = NoteTextView.scrollableTextView()
+        let editor = scroll.documentView as! NoteTextView
         scroll.drawsBackground = false
         editor.drawsBackground = false
         editor.isRichText = true
@@ -110,33 +187,5 @@ struct NoteEditor: NSViewRepresentable {
         guard !editor.hasMarkedText(), editor.string != page.text else { return }
         editor.textStorage?.setAttributedString(page.rich ?? NSAttributedString(string: page.text, attributes: NoteFormat.base))
         editor.undoManager?.removeAllActions(withTarget: editor)
-    }
-}
-
-struct NotesConnection: View {
-    @ObservedObject var sync: AppleNotesSync
-    let pageID: String
-    @State private var confirm = false
-    var body: some View {
-        Menu {
-            if sync.enabled {
-                Button("Ouvrir dans Notes") { sync.open(pageID) }
-                    .disabled(!sync.hasLinkedNote(pageID) || sync.status == .running)
-                Button("Synchroniser maintenant") { sync.synchronize() }.disabled(sync.status == .running)
-                if case .failed(let reason) = sync.status { Text(reason) }
-            } else {
-                Button("Relier à Notes iCloud…") { confirm = true }
-            }
-        } label: {
-            Label("Notes iCloud", systemImage: sync.enabled ? "icloud" : "icloud.slash")
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .alert("Relier les notes à iCloud ?", isPresented: $confirm) {
-            Button("Annuler", role: .cancel) {}
-            Button("Synchroniser") { sync.setEnabled(true) }
-        } message: {
-            Text("Tiroir copiera vos notes locales dans le dossier Tiroir de Notes iCloud et importera le texte des notes de ce dossier.")
-        }
     }
 }

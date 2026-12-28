@@ -14,6 +14,7 @@ struct AppleNotesSnapshot: Sendable {
 
 protocol AppleNotesClient: Sendable {
     func open(id: String) async throws
+    func openFolder(id: String) async throws
     func snapshot(expectedFolderID: String?) async throws -> AppleNotesSnapshot
     func create(body: String, in folderID: String) async throws -> AppleNotesRemoteNote
     func update(body: String, replacing note: AppleNotesRemoteNote, in folderID: String) async throws -> AppleNotesRemoteNote?
@@ -43,6 +44,10 @@ enum AppleNotesError: LocalizedError {
 struct ScriptAppleNotesClient: AppleNotesClient {
     func open(id: String) async throws {
         try await call("showNote", arguments: [id]) { _ in () }
+    }
+
+    func openFolder(id: String) async throws {
+        try await call("showFolder", arguments: [id]) { _ in () }
     }
 
     private static let queue = DispatchQueue(label: "local.tiroir.apple-notes", qos: .utility)
@@ -144,6 +149,16 @@ struct ScriptAppleNotesClient: AppleNotesClient {
             return true
         end tell
     end showNote
+
+    on showFolder(folderID)
+        set cloudFolder to my targetFolder(false)
+        tell application id "com.apple.Notes"
+            if id of cloudFolder is not folderID then error number -27003
+            show cloudFolder
+            activate
+            return true
+        end tell
+    end showFolder
 
     on fetch(expectedFolderID)
         with timeout of 15 seconds

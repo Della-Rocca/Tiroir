@@ -16,8 +16,12 @@ if [[ "${1:-}" == test ]]; then
     exec swift test
 fi
 
-# La même identité doit signer chaque version publiée.
+# La compilation locale peut utiliser le certificat déjà utilisé sur ce Mac.
 identityFile="$HOME/Library/Application Support/Tiroir/Publication/codesign-identity"
+localIdentityFile="$HOME/Library/Application Support/Tiroir/Signature locale/codesign-identity"
+if [[ "${1:-}" != publication && -f "$localIdentityFile" ]]; then
+    identityFile="$localIdentityFile"
+fi
 identity="-"
 if [[ -f "$identityFile" ]]; then
     identity="$(cat "$identityFile")"
@@ -31,7 +35,8 @@ bin="$(swift build -c release --show-bin-path)"
 app="$PWD/Tiroir.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Info.plist "$app/Contents/"
-cp Resources/Tiroir.icns "$app/Contents/Resources/"
+rm -f "$app/Contents/Resources/Tiroir.icns"
+cp Resources/TiroirDrawers.icns "$app/Contents/Resources/"
 install -m 644 Resources/libwebp-LICENSE.txt "$app/Contents/Resources/libwebp-LICENSE.txt"
 install -m 755 "$bin/Tiroir" "$app/Contents/MacOS/Tiroir"
 # Les symboles de débogage restent dans .build, hors du paquet distribué.

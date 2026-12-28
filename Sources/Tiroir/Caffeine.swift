@@ -194,8 +194,6 @@ struct CaffeineView: View {
             if caffeine.active {
                 activeSession
             } else {
-                Label("Garder le Mac éveillé", systemImage: "moon.zzz")
-                    .font(.headline)
                 configuration
             }
 
@@ -205,7 +203,8 @@ struct CaffeineView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Group {
+            HStack {
+                Spacer()
                 if caffeine.active {
                     Button("Rétablir la veille automatique") { caffeine.stop() }
                 } else {
@@ -214,8 +213,6 @@ struct CaffeineView: View {
                         .disabled(mode == .application && selectedApplication == nil)
                 }
             }
-            .controlSize(.large)
-            .frame(maxWidth: .infinity, alignment: .center)
         }
         .onAppear(perform: refreshApplicationsIfSelecting)
         .onChange(of: caffeine.active) { refreshApplicationsIfSelecting() }
@@ -231,67 +228,57 @@ struct CaffeineView: View {
     }
 
     private var configuration: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: ToolLayout.section) {
+        VStack(alignment: .leading, spacing: ToolLayout.section) {
+            HStack {
+                Text("Rétablir la veille")
+                Spacer(minLength: 0)
+                Picker("Rétablir la veille", selection: $mode) {
+                    ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .labelsHidden()
+                .frame(width: 212, alignment: .trailing)
+            }
+            switch mode {
+            case .duration:
                 HStack {
-                    Text("Fin de la session")
+                    Text("Durée")
                     Spacer(minLength: 0)
-                    Picker("Fin de la session", selection: $mode) {
-                        ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    Picker("Durée", selection: $minutes) {
+                        Text("15 minutes").tag(15)
+                        Text("30 minutes").tag(30)
+                        Text("1 heure").tag(60)
+                        Text("2 heures").tag(120)
                     }
                     .labelsHidden()
                     .frame(width: 212, alignment: .trailing)
                 }
-                switch mode {
-                case .duration:
-                    HStack {
-                        Text("Durée")
-                        Spacer(minLength: 0)
-                        Picker("Durée", selection: $minutes) {
-                            Text("15 minutes").tag(15)
-                            Text("30 minutes").tag(30)
-                            Text("1 heure").tag(60)
-                            Text("2 heures").tag(120)
-                        }
-                        .labelsHidden()
-                        .frame(width: 212, alignment: .trailing)
-                    }
-                case .manual:
-                    Text("Cliquez sur « Rétablir la veille automatique » pour terminer la session.")
-                        .toolHint()
-                case .application:
-                    HStack {
-                        Text("Application")
-                        Spacer(minLength: 0)
-                        Picker("Application", selection: $appPID) {
-                            Text("Choisir une application…").tag(nil as pid_t?)
-                            ForEach(applications, id: \.processIdentifier) { application in
-                                Text(application.localizedName ?? "Application")
-                                    .tag(Optional(application.processIdentifier))
-                            }
-                        }
-                        .labelsHidden()
-                        .frame(width: 212, alignment: .trailing)
-                        .disabled(applications.isEmpty)
-                    }
-                    let name = selectedApplication?.localizedName ?? "l’application choisie"
-                    let isFinder = selectedApplication?.bundleIdentifier == "com.apple.finder"
-                    Text(isFinder
-                         ? "Le Finder reste ouvert même quand vous fermez ses fenêtres. Pour rétablir la veille, arrêtez la session dans Caféine."
-                         : "Le Mac reste éveillé tant que \(name) tourne, même en arrière-plan. La veille reprend quand l’app se ferme. Fermer sa fenêtre ne suffit pas toujours.")
-                        .toolHint()
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Divider()
+            case .manual:
+                EmptyView()
+            case .application:
                 HStack {
-                    Text("Garder l’écran allumé")
+                    Text("Application")
                     Spacer(minLength: 0)
-                    Toggle("Garder l’écran allumé", isOn: $keepsDisplayAwake)
-                        .labelsHidden()
-                        .toggleStyle(.switch)
+                    Picker("Application", selection: $appPID) {
+                        Text("Choisir une application…").tag(nil as pid_t?)
+                        ForEach(applications, id: \.processIdentifier) { application in
+                            Text(application.localizedName ?? "Application")
+                                .tag(Optional(application.processIdentifier))
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 212, alignment: .trailing)
+                    .disabled(applications.isEmpty)
                 }
+                let isFinder = selectedApplication?.bundleIdentifier == "com.apple.finder"
+                Text(isFinder
+                     ? "Le Finder reste actif après la fermeture de ses fenêtres. Arrêtez la session dans Caféine."
+                     : "Quittez l’application avec ⌘Q pour rétablir la veille.")
+                    .toolHint()
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(8)
+            Divider()
+            Toggle("Garder l’écran allumé", isOn: $keepsDisplayAwake)
+                .toggleStyle(.switch)
         }
     }
 
@@ -313,7 +300,7 @@ struct CaffeineView: View {
                 } else if caffeine.untilExportEnds {
                     Text("Jusqu’à la fin de l’export dans Tiroir")
                 } else if let name = caffeine.applicationName {
-                    Text("La veille automatique reprend quand vous quittez \(name).")
+                    Text("Jusqu’à la fermeture de \(name)")
                 } else {
                     Text("Jusqu’à l’arrêt manuel")
                 }
@@ -325,9 +312,6 @@ struct CaffeineView: View {
                     }
                 ))
                 .toggleStyle(.switch)
-                if !caffeine.keepsDisplayAwake {
-                    Text("L’écran peut s’éteindre. Le Mac reste éveillé.").toolHint()
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(8)

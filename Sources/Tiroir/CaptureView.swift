@@ -63,27 +63,21 @@ enum CaptureDestination: String, CaseIterable {
 @MainActor
 final class Captures: ObservableObject {
     struct Shot {
-        let id: UUID
+        let id = UUID()
         let png: Data
-        let image: NSImage
         let isScrolling: Bool
 
-        init(id: UUID = UUID(), png: Data, isScrolling: Bool = false) throws {
-            self.id = id
+        init(png: Data, isScrolling: Bool = false) throws {
             guard let source = CGImageSourceCreateWithData(png as CFData, nil),
-                  let preview = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceThumbnailMaxPixelSize: isScrolling ? 8192 : 800
-                  ] as CFDictionary) else { throw CocoaError(.fileReadCorruptFile) }
+                  CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete
+            else { throw CocoaError(.fileReadCorruptFile) }
             self.png = png
-            self.image = NSImage(cgImage: preview, size: .zero)
             self.isScrolling = isScrolling
         }
     }
 
     @Published private(set) var last: Shot?
     @Published private(set) var text: String?
-    @Published var showingText = false
     @Published var message: String?
     @Published private(set) var reading = false
     @Published private(set) var needsPermission = false
@@ -109,13 +103,11 @@ final class Captures: ObservableObject {
                 guard let self, self.last?.id == id else { return }
                 self.revision += 1
                 self.text = nil
-                self.showingText = false
                 self.message = nil
             }
             editor.onClose = { [weak self] closed in
                 guard let self else { return }
-                if self.last?.id == id { self.refreshPreview() }
-                else { self.editors[id] = nil }
+                if self.last?.id != id { self.editors[id] = nil }
             }
             editor.open()
             return true
@@ -134,12 +126,6 @@ final class Captures: ObservableObject {
     func restoreEditors() {
         for editor in suspended { editor.restoreAfterCapture() }
         suspended.removeAll()
-    }
-
-    func refreshPreview() {
-        guard let editor = currentEditor, let png = editor.output(), png != last?.png,
-              let updated = try? Shot(id: editor.source.id, png: png, isScrolling: editor.source.isScrolling) else { return }
-        last = updated
     }
 
     private func exportData() -> Data? {
@@ -198,7 +184,6 @@ final class Captures: ObservableObject {
         last = shot
         needsPermission = false
         text = nil
-        showingText = false
         message = nil
     }
 
@@ -281,7 +266,6 @@ final class Captures: ObservableObject {
                 text = result
             }
             guard let text else { return }
-            showingText = true
             _ = copyRecognizedText(text)
         } catch {
             message = "Impossible de lire le texte de la capture."
@@ -302,51 +286,20 @@ struct CaptureView: View {
 
     var body: some View {
         ToolStack {
-            HStack(spacing: 8) {
-                modeButton(.region)
-                modeButton(.window)
-                modeButton(.display)
+            VStack(spacing: ToolLayout.gap) {
+                modeButton(.region, title: "Capturer une zone")
+                modeButton(.window, title: "Capturer une fenêtre")
+                modeButton(.display, title: "Capturer l’écran")
             }
-            HStack(spacing: 8) {
-                modeButton(.text)
-                modeButton(.scroll)
-            }
-
-            if let shot = captures.last {
-                if captures.text != nil {
-                    Picker("Aperçu", selection: $captures.showingText) {
-                        Text("Image").tag(false)
-                        Text("Texte").tag(true)
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .controlSize(.small)
-                }
-                preview(shot)
-                    .id(shot.id)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                HStack {
-                    Button("Annoter", systemImage: "pencil.tip") { captures.edit() }
-                        .help("Ouvrir l’éditeur de capture")
-                    Button("Copier") { captures.copyImage() }
-                        .help("Copier l’image")
-
-                    Button("OCR") { Task { await captures.copyText() } }
-                        .help("Copier le texte de l’image")
-                    Button("Enregistrer…") { captures.save() }
-                    closePreview { captures.present(nil) }
-                }
-                .controlSize(.small)
-                .disabled(captures.reading)
-            } else {
-                ToolPlaceholder(icon: "viewfinder", title: "Capturer l’écran",
-                                detail: "Défilement capture une page longue. Texte (OCR) copie le texte de la zone sélectionnée.")
+            HStack(spacing: ToolLayout.gap) {
+                modeButton(.text, title: "Copier du texte (OCR)")
+                modeButton(.scroll, title: "Capture défilante")
             }
 
             if captures.reading {
                 ProgressView("Lecture du texte…").controlSize(.small)
             } else if let message = captures.message {
-                Text(message).font(.callout).multilineTextAlignment(.center)
+                Text(message).toolHint()
                 if captures.needsPermission {
                     Button("Ouvrir les réglages") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
@@ -355,42 +308,32 @@ struct CaptureView: View {
                     }
                 }
             }
+
+            if captures.last != nil {
+                Spacer(minLength: 0)
+                Divider()
+                ToolBarRow {
+                    Button("Rouvrir la dernière capture", systemImage: "photo") { captures.edit() }
+                    Spacer()
+                    Menu("Actions de la dernière capture", systemImage: "ellipsis.circle") {
+                        Button("Copier l’image") { captures.copyImage() }
+                        Button("Copier le texte (OCR)") { Task { await captures.copyText() } }
+                        Button("Enregistrer sous…") { captures.save() }
+                        Divider()
+                        Button("Retirer la dernière capture") { captures.present(nil) }
+                    }
+                    .labelStyle(.iconOnly)
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                }
+                .disabled(captures.reading)
+            }
         }
     }
 
-    private func modeButton(_ mode: CaptureMode) -> some View {
-        ToolAction(title: mode.rawValue, icon: mode.symbol, alignment: .center) { take(mode) }
+    private func modeButton(_ mode: CaptureMode, title: String) -> some View {
+        ToolAction(title: title, icon: mode.symbol, height: 32) { take(mode) }
             .disabled(captures.reading)
             .help(mode.help)
-    }
-
-    private func closePreview(action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label("Fermer l’aperçu", systemImage: "xmark").labelStyle(.iconOnly)
-        }
-        .help("Fermer l’aperçu")
-    }
-
-    private func textPreview(_ text: String) -> some View {
-        ScrollView {
-            Text(text)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    @ViewBuilder
-    private func preview(_ shot: Captures.Shot) -> some View {
-        if captures.showingText, let text = captures.text {
-            textPreview(text)
-        } else if shot.isScrolling {
-            ScrollView {
-                Image(nsImage: shot.image).resizable().scaledToFit()
-                    .accessibilityLabel("Capture défilante")
-            }
-        } else {
-            Image(nsImage: shot.image).resizable().scaledToFit()
-                .accessibilityLabel("Dernière capture")
-        }
     }
 }

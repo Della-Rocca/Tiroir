@@ -208,7 +208,6 @@ final class Notebook: ObservableObject {
 struct NotesView: View {
     @ObservedObject var notebook: Notebook
     var visible = true
-    let createReminder: (String) -> Void
     @AppStorage("notes.selectedFile") private var selectedID = ""
     @AppStorage("notes.selected") private var legacySelection = 0
     @FocusState private var focus: Field?
@@ -298,15 +297,6 @@ struct NotesView: View {
             .labelStyle(.iconOnly)
             .disabled(page.text.isEmpty)
             .help("Copier la note")
-            .fixedSize()
-
-            let reminderTitle = Self.reminderTitle(from: page.text)
-            Button("Créer un rappel", systemImage: "checklist") {
-                if let reminderTitle { createReminder(reminderTitle) }
-            }
-            .labelStyle(.iconOnly)
-            .disabled(reminderTitle == nil)
-            .help("Créer un rappel avec la première ligne non vide")
             .fixedSize()
 
             Button("Mettre à la corbeille", systemImage: "trash") {
@@ -406,6 +396,8 @@ struct NotesView: View {
                         .keyboardShortcut("b").help("Gras (⌘B)")
                     Button("Italique", systemImage: "italic") { commands.style(.italicFontMask) }
                         .keyboardShortcut("i").help("Italique (⌘I)")
+                    Button("Liste à puces", systemImage: "list.bullet") { commands.toggleBullets() }
+                        .help("Ajouter ou retirer les puces")
                     Menu("Tableau", systemImage: "tablecells") {
                         ForEach(2...4, id: \.self) { columns in
                             Button("\(columns) colonnes, 3 lignes") { commands.insertTable(rows: 3, columns: columns) }
@@ -413,7 +405,6 @@ struct NotesView: View {
                     }
                     .menuStyle(.borderlessButton).fixedSize().help("Insérer un tableau")
                     Spacer()
-                    NotesConnection(sync: notebook.appleNotes, pageID: page.id).labelStyle(.titleAndIcon)
                 }
                 .labelStyle(.iconOnly)
                 NoteEditor(page: page, commands: commands) { value in
@@ -455,21 +446,10 @@ struct NotesView: View {
     }
 
     static func wordCount(_ text: String) -> Int {
-        var count = 0
-        var inWord = false
-        for character in text {
-            if character.isWhitespace { inWord = false }
-            else if !inWord {
-                count += 1
-                inWord = true
-            }
+        text.split(whereSeparator: \.isNewline).reduce(0) { count, line in
+            let content = line.hasPrefix(NoteTextView.bullet) ? line.dropFirst(NoteTextView.bullet.count) : line
+            return count + content.split(whereSeparator: \.isWhitespace).count
         }
-        return count
-    }
-
-    static func reminderTitle(from text: String) -> String? {
-        let line = text.drop(while: \.isWhitespace).prefix { !$0.isNewline }
-        return line.isEmpty ? nil : line.trimmingCharacters(in: .whitespaces)
     }
 
     private func createNote() {

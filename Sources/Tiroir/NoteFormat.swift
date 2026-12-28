@@ -6,6 +6,24 @@ enum NoteFormat {
     static let base: [NSAttributedString.Key: Any] = [.font: body, .foregroundColor: NSColor.labelColor]
     private static let attribute = "local.tiroir.note.rtf"
 
+    @MainActor
+    static func normalizedPaste(_ value: NSAttributedString, size: CGFloat) -> NSAttributedString {
+        let result = NSMutableAttributedString(attributedString: value)
+        let manager = NSFontManager.shared
+        value.enumerateAttributes(in: NSRange(location: 0, length: value.length), options: .reverse) { attributes, range, _ in
+            if attributes[.attachment] != nil {
+                result.deleteCharacters(in: range)
+                return
+            }
+            let source = attributes[.font] as? NSFont ?? body
+            let traits = manager.traits(of: source).intersection([.boldFontMask, .italicFontMask])
+            let font = NSFont.systemFont(ofSize: size)
+            result.addAttributes([.font: manager.convert(font, toHaveTrait: traits), .foregroundColor: NSColor.labelColor], range: range)
+            result.removeAttribute(.backgroundColor, range: range)
+        }
+        return result
+    }
+
     // Le texte et sa mise en forme suivent le même fichier, y compris dans la corbeille.
     static func save(_ rich: NSAttributedString?, text: String, to file: URL) throws {
         let temp = file.deletingLastPathComponent().appending(path: "." + UUID().uuidString)
@@ -61,7 +79,9 @@ enum NoteFormat {
             let traits = NSFontManager.shared.traits(of: font)
             let style = attributes[.paragraphStyle] as? NSParagraphStyle
             if font.pointSize >= 20 || traits.contains(.boldFontMask) || traits.contains(.italicFontMask)
-                || style?.textBlocks.isEmpty == false {
+                || style?.textBlocks.isEmpty == false || style?.textLists.isEmpty == false
+                || attributes[.underlineStyle] != nil || attributes[.strikethroughStyle] != nil
+                || attributes[.link] != nil || attributes[.superscript] != nil {
                 styled = true
                 stop.pointee = true
             }
@@ -86,8 +106,8 @@ enum NoteFormat {
             }
             var line = ""
             var heading = false
-            value.enumerateAttribute(.font, in: range) { font, span, _ in
-                let font = font as? NSFont ?? body
+            value.enumerateAttributes(in: range) { attributes, span, _ in
+                let font = attributes[.font] as? NSFont ?? body
                 let traits = NSFontManager.shared.traits(of: font)
                 var part = text.substring(with: span).trimmingCharacters(in: .newlines)
                     .replacingOccurrences(of: "&", with: "&amp;")
@@ -98,6 +118,8 @@ enum NoteFormat {
                 if font.pointSize >= 20 { heading = true }
                 if traits.contains(.boldFontMask) { part = "<b>" + part + "</b>" }
                 if traits.contains(.italicFontMask) { part = "<i>" + part + "</i>" }
+                if (attributes[.underlineStyle] as? Int ?? 0) != 0 { part = "<u>" + part + "</u>" }
+                if (attributes[.strikethroughStyle] as? Int ?? 0) != 0 { part = "<s>" + part + "</s>" }
                 line += part
             }
             if line.isEmpty { line = "<br>" }

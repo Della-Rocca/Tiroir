@@ -44,10 +44,3 @@ import Testing
     #expect(NotesView.wordCount(" \n\t") == 0)
     #expect(NotesView.wordCount("  L’été\tà\nParis\u{a0}2026  ") == 4)
 }
-
-@MainActor
-@Test func noteReminderUsesFirstNonEmptyLine() {
-    #expect(NotesView.reminderTitle(from: "") == nil)
-    #expect(NotesView.reminderTitle(from: " \r\n\t") == nil)
-    #expect(NotesView.reminderTitle(from: "\n\t\r\n  Repérage à 15 h \t\r\nÉglise") == "Repérage à 15 h")
-}

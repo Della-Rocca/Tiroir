@@ -7,7 +7,7 @@
 	<key>CFBundleExecutable</key>
 	<string>Tiroir</string>
 	<key>CFBundleIconFile</key>
-	<string>Tiroir.icns</string>
+	<string>TiroirDrawers.icns</string>
 	<key>CFBundleIdentifier</key>
 	<string>local.tiroir.macos</string>
 	<key>CFBundleName</key>
@@ -15,9 +15,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.18.2</string>
+	<string>0.18.4</string>
 	<key>CFBundleVersion</key>
-	<string>21</string>
+	<string>23</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
