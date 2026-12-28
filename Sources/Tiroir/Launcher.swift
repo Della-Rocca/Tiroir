@@ -132,16 +132,20 @@ final class MenuBar: NSObject {
                 extras[tool] = item
             }
             let running = active && tool == .caffeine
+            let pointSize: CGFloat? = tool == .notes || tool == .reminders ? 16 : nil
             setIcon(extras[tool]?.button, symbol: running ? "cup.and.saucer.fill" : tool.icon,
-                    title: running ? "Caféine active" : tool.menuTitle)
+                    title: running ? "Caféine active" : tool.menuTitle, pointSize: pointSize)
         }
         setIcon(button, symbol: nil,
                 title: active ? "Tiroir, Caféine active" : "Tiroir")
     }
 
     private static let drawers: NSImage = {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.saveGState()
+            defer { context.restoreGState() }
+            context.scaleBy(x: rect.width / 18, y: rect.height / 18)
             context.setFillColor(NSColor.black.cgColor)
             for y: CGFloat in [1, 10] {
                 let front = CGRect(x: 1, y: y, width: 16, height: 7)
@@ -160,8 +164,11 @@ final class MenuBar: NSObject {
         return image
     }()
 
-    private func setIcon(_ button: NSButton?, symbol: String?, title: String) {
-        let image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: title) } ?? Self.drawers
+    private func setIcon(_ button: NSButton?, symbol: String?, title: String, pointSize: CGFloat? = nil) {
+        var image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: title) } ?? Self.drawers
+        if let pointSize {
+            image = image.withSymbolConfiguration(.init(pointSize: pointSize, weight: .regular)) ?? image
+        }
         image.isTemplate = true
         button?.contentTintColor = nil
         button?.image = image
