@@ -336,6 +336,11 @@ private struct ToolSettings: View {
 
     var body: some View {
         Form {
+            Section {
+                Button("Autorisations de Tiroir…", systemImage: "hand.raised") {
+                    AccessWindow.shared.present()
+                }
+            }
             Section("Capture d’écran") {
                 Picker("Enregistrement rapide", selection: $destination) {
                     Text("Téléchargements").tag("downloads")

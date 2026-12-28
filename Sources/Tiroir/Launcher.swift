@@ -111,7 +111,12 @@ final class MenuBar: NSObject {
         button.addSubview(drop)
     }
 
-    private func update(_ icons: Set<Tool>, active: Bool) {
+    static func visibleIcons(_ icons: Set<Tool>, active: Bool) -> Set<Tool> {
+        active ? icons.union([.caffeine]) : icons
+    }
+
+    private func update(_ preferences: Set<Tool>, active: Bool) {
+        let icons = Self.visibleIcons(preferences, active: active)
         for tool in Tool.utilities {
             if !icons.contains(tool) {
                 if let item = extras.removeValue(forKey: tool) { NSStatusBar.system.removeStatusItem(item) }
@@ -130,8 +135,7 @@ final class MenuBar: NSObject {
             setIcon(extras[tool]?.button, symbol: running ? "cup.and.saucer.fill" : tool.icon,
                     title: running ? "Caféine active" : tool.menuTitle)
         }
-        let showCup = active && !icons.contains(.caffeine)
-        setIcon(button, symbol: showCup ? "cup.and.saucer.fill" : nil,
+        setIcon(button, symbol: nil,
                 title: active ? "Tiroir, Caféine active" : "Tiroir")
     }
 

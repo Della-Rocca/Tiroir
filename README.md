@@ -29,7 +29,9 @@ Les commandes de **Captures d’écran** lancent la sélection ou la capture dir
 
 ## Tableau de bord
 
-Sur l’accueil, **Nettoyage** bloque les frappes, les clics et le défilement pendant deux minutes. Appuyez simultanément sur **Maj gauche** et **Maj droite** pour quitter plus tôt. Au premier usage, autorisez Tiroir dans les réglages d’accessibilité de macOS. Évitez le bouton d’alimentation et Touch ID, qui restent sous le contrôle du Mac.
+Au premier lancement, choisissez les autorisations des outils que vous utilisez. Vous pouvez rouvrir cette fenêtre dans **Réglages > Outils > Autorisations de Tiroir**.
+
+Sur l’accueil, **Mode Nettoyage** bloque les frappes, les clics et le défilement pendant deux minutes. Appuyez simultanément sur **Maj gauche** et **Maj droite** pour quitter plus tôt. Au premier usage, autorisez Tiroir dans les réglages d’accessibilité de macOS. Évitez le bouton d’alimentation et Touch ID, qui restent sous le contrôle du Mac.
 
 Les quatre boutons lancent directement une capture de zone, une capture de fenêtre, la reconnaissance de texte ou la pipette. Les lignes en dessous ouvrent Notes, Presse-papiers, Poche et Caféine. Glissez des fichiers sur l’accueil pour les ajouter à Poche.
 
@@ -51,9 +53,11 @@ Les raccourcis du panneau restent fixes, même avec des favoris. **⌘5** revien
 
 ## Retrouver les notes sur les appareils Apple
 
-Dans **Réglages… > Outils > Notes**, activez **Synchroniser avec Notes iCloud**, puis autorisez Tiroir à contrôler Notes. Le dossier **Tiroir** se trouve dans la section iCloud de Notes. Activez [Notes iCloud sur vos appareils](https://support.apple.com/fr-fr/guide/icloud/-mm8685520792/icloud) avec le même compte Apple.
+Dans une note, utilisez **Aa** pour transformer un paragraphe en titre ou revenir au texte courant. Utilisez **⌘B** pour le gras et **⌘I** pour l’italique. Le bouton de tableau insère trois lignes et deux à quatre colonnes sous le paragraphe courant. La mise en forme est enregistrée dans un attribut étendu du fichier texte local.
 
-À l’activation, Tiroir copie les notes locales non vides et importe le texte des notes accessibles de ce dossier. La synchronisation reprend à l’ouverture de Notes dans Tiroir, après une modification locale et toutes les 45 secondes pendant la consultation. Utilisez **Synchroniser maintenant** pour la relancer.
+Dans la barre de mise en forme, choisissez **Notes iCloud > Relier à Notes iCloud…**. Vous pouvez aussi ouvrir **Réglages… > Outils > Notes** et activer **Synchroniser avec Notes iCloud**, puis autorisez Tiroir à contrôler Notes. Le dossier **Tiroir** se trouve dans la section iCloud de Notes. Activez [Notes iCloud sur vos appareils](https://support.apple.com/fr-fr/guide/icloud/-mm8685520792/icloud) avec le même compte Apple.
+
+À l’activation, Tiroir copie les notes locales non vides et importe le texte des notes accessibles de ce dossier. La synchronisation reprend à l’ouverture de Notes dans Tiroir, après une modification locale et toutes les 45 secondes pendant la consultation. Utilisez **Synchroniser maintenant** pour la relancer. Tiroir envoie les styles et les tableaux en HTML. Notes peut adapter ce rendu. Pour modifier un tableau natif ou consulter les pièces jointes, choisissez **Notes iCloud > Ouvrir dans Notes** une fois la note synchronisée.
 
 Tiroir garde les pièces jointes dans Notes. Si une note existe déjà dans Notes ou si les deux versions ont changé, modifier sa copie locale peut créer une seconde note pour préserver l’original. Les suppressions restent propres à chaque app. Désactiver la synchronisation conserve les copies des deux côtés.
 
@@ -87,7 +91,7 @@ Après l’export, **Afficher** sélectionne les résultats dans le Finder et **
 
 ## Garder le Mac éveillé
 
-Dans **Caféine**, choisissez une durée de 15 minutes à 2 heures, un arrêt manuel ou une application ouverte. Avec **En quittant une application**, le Mac reste éveillé tant que l’app choisie tourne, même en arrière-plan. Fermer sa fenêtre peut la laisser active. Quittez cette app ou cliquez sur **Rétablir la veille automatique** dans Caféine. Par défaut, **Garder l’écran allumé** est activé. Si vous décochez cette option, seul le Mac reste éveillé. Tiroir mémorise ce choix. Cliquez sur **Empêcher la veille**. Une tasse remplace les tiroirs pendant la session. Si Caféine possède sa propre icône, c’est sa tasse qui se remplit.
+Dans **Caféine**, choisissez une durée de 15 minutes à 2 heures, un arrêt manuel ou une application ouverte. Avec **En quittant une application**, le Mac reste éveillé tant que l’app choisie tourne, même en arrière-plan. Fermer sa fenêtre peut la laisser active. Quittez cette app ou cliquez sur **Rétablir la veille automatique** dans Caféine. Par défaut, **Garder l’écran allumé** est activé. Si vous décochez cette option, seul le Mac reste éveillé. Tiroir mémorise ce choix. Cliquez sur **Empêcher la veille**. Une tasse apparaît à côté de l’icône de Tiroir pendant la session. Si Caféine possède déjà sa propre icône, sa tasse se remplit.
 
 Lors d’un export dans **Images** ou **PDF**, le bouton **Caféine** suspend la veille automatique jusqu’à la fin du traitement en cours. Vous pouvez toujours cliquer sur **Rétablir la veille automatique** dans **Caféine**. Quitter Tiroir met fin à la session.
 

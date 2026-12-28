@@ -199,15 +199,12 @@ struct CaffeineView: View {
                 configuration
             }
 
-            Spacer(minLength: 0)
-
             if let error = caffeine.error {
                 Text(error)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
 
-            Divider()
             Group {
                 if caffeine.active {
                     Button("Rétablir la veille automatique") { caffeine.stop() }
@@ -217,7 +214,8 @@ struct CaffeineView: View {
                         .disabled(mode == .application && selectedApplication == nil)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            .controlSize(.large)
+            .frame(maxWidth: .infinity, alignment: .center)
         }
         .onAppear(perform: refreshApplicationsIfSelecting)
         .onChange(of: caffeine.active) { refreshApplicationsIfSelecting() }

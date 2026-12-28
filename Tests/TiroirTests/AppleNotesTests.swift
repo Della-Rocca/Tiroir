@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import Tiroir
@@ -113,6 +114,25 @@ struct AppleNotesTests {
         #expect(await client.creationCount == 1)
     }
 
+    @Test func formattingOnlyChangeUpdatesLinkedNoteOnce() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let client = TestAppleNotesClient()
+        let book = await openBook(client)
+        let id = book.pages[0].id
+        book.edit("Titre", on: id)
+        #expect(book.flush())
+        await book.appleNotes.synchronizeNow()
+        let rich = NSAttributedString(string: "Titre", attributes: [.font: NoteFormat.title])
+        book.edit("Titre", on: id, rich: rich)
+        #expect(book.flush())
+        await book.appleNotes.synchronizeNow()
+        #expect(await client.note(id: "new-1")?.body == "<div><h1><b>Titre</b></h1></div>")
+        let reopened = await openBook(client)
+        #expect(reopened.pages.count == 1)
+        #expect(await client.updatedIDs == ["new-1"])
+        #expect(await client.creationCount == 1)
+    }
+
     private func openBook(_ client: TestAppleNotesClient) async -> Notebook {
         let book = Notebook(directory: directory, appleNotesClient: client)
         book.appleNotes.setEnabled(true)
@@ -122,6 +142,7 @@ struct AppleNotesTests {
 }
 
 private actor TestAppleNotesClient: AppleNotesClient {
+    func open(id: String) async throws {}
     private var folderID = "folder"
     private var notes: [String: AppleNotesRemoteNote] = [:]
     private var failAfterNextCreation = false

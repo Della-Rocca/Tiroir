@@ -7,6 +7,9 @@ final class Notebook: ObservableObject {
         let file: URL
         var id: String { file.lastPathComponent }
         fileprivate(set) var text = ""
+        fileprivate(set) var rich: NSAttributedString?
+        var html: String { rich.map(NoteFormat.html) ?? AppleNotesContent.html(text) }
+        var syncContent: String { rich == nil ? text : "\0" + html }
         fileprivate(set) var unreadable = false
         fileprivate(set) var pending = false
         fileprivate(set) var failed = false
@@ -53,6 +56,7 @@ final class Notebook: ObservableObject {
                     var page = Page(file: file, stored: true)
                     do {
                         page.text = try String(contentsOf: file, encoding: .utf8)
+                        page.rich = NoteFormat.load(file, text: page.text)
                     } catch {
                         page.unreadable = true
                     }
@@ -105,11 +109,12 @@ final class Notebook: ObservableObject {
         edit(text, on: pages[index].id)
     }
 
-    func edit(_ text: String, on id: Page.ID) {
+    func edit(_ text: String, on id: Page.ID, rich: NSAttributedString? = nil) {
         guard !loadFailed, let index = pages.firstIndex(where: { $0.id == id }),
-              !pages[index].unreadable, pages[index].text != text else { return }
+              !pages[index].unreadable, pages[index].text != text || pages[index].rich != rich else { return }
         var page = pages[index]
         page.text = text
+        page.rich = rich
         page.pending = true
         pages[index] = page
         saveTask?.cancel()
@@ -178,6 +183,7 @@ final class Notebook: ObservableObject {
         }
         try text.write(to: page.file, atomically: true, encoding: .utf8)
         pages[index].text = text
+        pages[index].rich = nil
     }
 
     private func save(at index: Int, keepEmpty: Bool = true) throws {
@@ -185,7 +191,7 @@ final class Notebook: ObservableObject {
         do {
             if keepEmpty || page.stored || !page.text.isEmpty {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                try page.text.write(to: page.file, atomically: true, encoding: .utf8)
+                try NoteFormat.save(page.rich, text: page.text, to: page.file)
                 page.stored = true
             }
             page.pending = false
@@ -207,6 +213,7 @@ struct NotesView: View {
     @AppStorage("notes.selected") private var legacySelection = 0
     @FocusState private var focus: Field?
     @State private var shouldFocusEditor = true
+    @State private var commands = NoteCommands()
     @State private var copied = false
     @State private var confirmingTrash = false
     @State private var actionError: String?
@@ -284,6 +291,9 @@ struct NotesView: View {
             Button(copied ? "Note copiée" : "Copier la note", systemImage: copied ? "checkmark" : "doc.on.doc") {
                 NSPasteboard.general.clearContents()
                 copied = NSPasteboard.general.setString(page.text, forType: .string)
+                if let rich = page.rich, let data = rich.rtf(from: NSRange(location: 0, length: rich.length)) {
+                    NSPasteboard.general.setData(data, forType: .rtf)
+                }
             }
             .labelStyle(.iconOnly)
             .disabled(page.text.isEmpty)
@@ -390,13 +400,25 @@ struct NotesView: View {
             }
         } else {
             VStack(spacing: 8) {
-                TextEditor(text: Binding(
-                    get: { notebook.pages.first { $0.id == page.id }?.text ?? "" },
-                    set: { notebook.edit($0, on: page.id) }
-                ))
-                .font(.body)
-                .lineSpacing(2)
-                .scrollContentBackground(.hidden)
+                HStack(spacing: 10) {
+                    Button("Titre", systemImage: "textformat.size") { commands.heading() }.help("Titre ou corps de texte")
+                    Button("Gras", systemImage: "bold") { commands.style(.boldFontMask) }
+                        .keyboardShortcut("b").help("Gras (⌘B)")
+                    Button("Italique", systemImage: "italic") { commands.style(.italicFontMask) }
+                        .keyboardShortcut("i").help("Italique (⌘I)")
+                    Menu("Tableau", systemImage: "tablecells") {
+                        ForEach(2...4, id: \.self) { columns in
+                            Button("\(columns) colonnes, 3 lignes") { commands.insertTable(rows: 3, columns: columns) }
+                        }
+                    }
+                    .menuStyle(.borderlessButton).fixedSize().help("Insérer un tableau")
+                    Spacer()
+                    NotesConnection(sync: notebook.appleNotes, pageID: page.id).labelStyle(.titleAndIcon)
+                }
+                .labelStyle(.iconOnly)
+                NoteEditor(page: page, commands: commands) { value in
+                    notebook.edit(value.string, on: page.id, rich: NoteFormat.hasStyles(value) ? value : nil)
+                }
                 .focused($focus, equals: .editor)
                 .accessibilityLabel("Contenu de la note")
                 .overlay(alignment: .topLeading) {

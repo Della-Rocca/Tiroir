@@ -70,11 +70,11 @@ struct CleaningOverlay: View {
     let end: Date
 
     var body: some View {
-        VStack(spacing: 22) {
-            Text("Mode Nettoyage").font(.title2.weight(.medium))
-            HStack(spacing: 16) {
+        VStack(spacing: 30) {
+            Text("Mode Nettoyage").font(.system(size: 32, weight: .medium))
+            HStack(spacing: 24) {
                 key("Maj gauche")
-                Text("+").font(.title2).foregroundStyle(.secondary)
+                Text("+").font(.largeTitle).foregroundStyle(.secondary)
                 key("Maj droite")
             }
             Text("Appuyez sur les deux touches en même temps pour quitter.")
@@ -84,7 +84,7 @@ struct CleaningOverlay: View {
             }
             .foregroundStyle(.secondary)
         }
-        .font(.body)
+        .font(.system(size: 20))
         .multilineTextAlignment(.center)
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -94,10 +94,10 @@ struct CleaningOverlay: View {
 
     private func key(_ name: String) -> some View {
         VStack(spacing: 8) {
-            Image(systemName: "shift").font(.largeTitle)
+            Image(systemName: "shift").font(.system(size: 58))
             Text(name)
         }
-        .frame(width: 120, height: 88)
+        .frame(width: 184, height: 142)
         .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.3)))
     }

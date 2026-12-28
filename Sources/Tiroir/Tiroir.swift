@@ -73,7 +73,6 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setUpMenus()
-        updater.start()
         captures.toPocket = { [weak self] png in
             guard let self else { return }
             self.pocket.add([try self.pocket.makeImage(png)])
@@ -92,6 +91,8 @@ final class Tiroir: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindow
         shortcuts.start(ids: LaunchAction.all.map(\.id))
         popover.delegate = self
         popover.behavior = .applicationDefined
+        AccessWindow.shared.presentIfNeeded()
+        updater.start()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

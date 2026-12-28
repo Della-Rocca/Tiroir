@@ -5,13 +5,7 @@ struct Dashboard: View {
 
     var body: some View {
         ToolStack {
-            HStack {
-                Text("Actions rapides").font(.headline)
-                Spacer()
-                Button("Nettoyage", systemImage: "keyboard", action: app.startCleaning)
-                    .controlSize(.small)
-                    .help("Bloquer le clavier et les clics pendant deux minutes. Appuyez sur les deux touches Maj pour quitter.")
-            }
+            Text("Actions rapides").font(.headline)
             Grid(horizontalSpacing: ToolLayout.gap, verticalSpacing: ToolLayout.gap) {
                 GridRow {
                     action("Capturer une zone", .capture(.region))
@@ -20,6 +14,11 @@ struct Dashboard: View {
                 GridRow {
                     action("Copier du texte (OCR)", .capture(.text))
                     action("Prélever une couleur", .sample)
+                }
+                GridRow {
+                    ToolAction(title: "Mode Nettoyage", icon: "keyboard", alignment: .center, action: app.startCleaning)
+                        .gridCellColumns(2)
+                        .help("Bloquer le clavier et les clics pendant deux minutes. Appuyez sur les deux touches Maj pour quitter.")
                 }
             }
             Spacer(minLength: 0)

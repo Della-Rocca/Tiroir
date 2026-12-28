@@ -103,6 +103,14 @@ final class AppleNotesSync: ObservableObject {
         (try? loadJournal())?.links[pageID] != nil
     }
 
+    func open(_ pageID: String) {
+        guard enabled, let link = try? loadJournal().links[pageID] else { return }
+        Task {
+            do { try await client.open(id: link.noteID) }
+            catch { status = .failed(error.localizedDescription) }
+        }
+    }
+
     func synchronizeNow() async {
         guard enabled, !running else { return }
         scheduled?.cancel()
@@ -150,7 +158,7 @@ final class AppleNotesSync: ObservableObject {
                   page.isStored, !page.unreadable, !page.pending else { continue }
             next = try loadJournal()
             guard let link = next.links[page.id] else { continue }
-            let localChanged = AppleNotesContent.digest(page.text) != link.localText
+            let localChanged = AppleNotesContent.digest(page.syncContent) != link.localText
             guard let remote = remoteByID[link.noteID] else {
                 linkedNoteMissing = true
                 continue
@@ -159,24 +167,27 @@ final class AppleNotesSync: ObservableObject {
             let remoteBodyChanged = AppleNotesContent.digest(remote.body) != link.remoteBody || remote.hasAttachments
 
             if localChanged && (remoteTextChanged || remoteBodyChanged || !link.canWrite) {
-                if AppleNotesContent.comparableText(page.text) == AppleNotesContent.comparableText(remote.plaintext) {
+                if page.rich == nil && AppleNotesContent.comparableText(page.text) == AppleNotesContent.comparableText(remote.plaintext) {
                     next.links[page.id] = Link(note: remote, text: page.text, canWrite: link.canWrite && !remoteBodyChanged)
                     try saveJournal(next)
                 } else {
                     try preserveBoth(page: page, remote: remote, in: notebook)
                     conflict = true
                 }
+            } else if remoteTextChanged && page.rich != nil {
+                try preserveBoth(page: page, remote: remote, in: notebook)
+                conflict = true
             } else if remoteTextChanged || remoteBodyChanged {
                 let text = remoteTextChanged ? remote.plaintext : page.text
                 try notebook.applyAppleNotesText(text, replacing: page)
-                next.links[page.id] = Link(note: remote, text: text, canWrite: false)
+                next.links[page.id] = Link(note: remote, text: page.rich == nil ? text : page.syncContent, canWrite: false)
                 try saveJournal(next)
             } else if localChanged {
-                if let written = try await client.update(body: AppleNotesContent.html(page.text), replacing: remote, in: snapshot.folderID) {
+                if let written = try await client.update(body: page.html, replacing: remote, in: snapshot.folderID) {
                     guard written.id == link.noteID else { throw AppleNotesError.invalidReply }
                     next = try loadJournal()
                     if next.links[page.id] == link {
-                        next.links[page.id] = Link(note: written, text: page.text, canWrite: true)
+                        next.links[page.id] = Link(note: written, text: page.syncContent, canWrite: true)
                         try saveJournal(next)
                     }
                 } else {
@@ -202,12 +213,12 @@ final class AppleNotesSync: ObservableObject {
             guard notebook.pages.contains(where: { $0.id == page.id && $0.text == page.text && !$0.pending }) else { continue }
             next.pending[page.id] = PendingNote(text: AppleNotesContent.digest(AppleNotesContent.comparableText(page.text)), existingIDs: knownIDs)
             try saveJournal(next)
-            let written = try await client.create(body: AppleNotesContent.html(page.text), in: snapshot.folderID)
+            let written = try await client.create(body: page.html, in: snapshot.folderID)
             knownIDs.insert(written.id)
             next = try loadJournal()
             next.pending.removeValue(forKey: page.id)
             if notebook.pages.contains(where: { $0.id == page.id }) {
-                next.links[page.id] = Link(note: written, text: page.text, canWrite: true)
+                next.links[page.id] = Link(note: written, text: page.syncContent, canWrite: true)
             } else {
                 next.hidden.insert(written.id)
             }
@@ -235,7 +246,7 @@ final class AppleNotesSync: ObservableObject {
             }
             guard matches.count == 1, let match = matches.first else { continue }
             if let page = notebook.pages.first(where: { $0.id == pageID }) {
-                let text = AppleNotesContent.digest(AppleNotesContent.comparableText(page.text)) == pending.text ? page.text : match.plaintext
+                let text = AppleNotesContent.digest(AppleNotesContent.comparableText(page.text)) == pending.text ? page.syncContent : match.plaintext
                 next.links[pageID] = Link(note: match, text: text, canWrite: false)
             } else {
                 next.hidden.insert(match.id)
