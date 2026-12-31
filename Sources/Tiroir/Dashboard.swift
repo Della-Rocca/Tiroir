@@ -2,8 +2,17 @@ import SwiftUI
 
 struct Dashboard: View {
     @ObservedObject var app: Tiroir
+    @State private var showsStorage = false
 
     var body: some View {
+        if showsStorage {
+            StorageView { showsStorage = false }
+        } else {
+            overview
+        }
+    }
+
+    private var overview: some View {
         ToolStack {
             VStack(alignment: .leading, spacing: ToolLayout.section) {
                 Text("Actions rapides").font(.headline)
@@ -23,13 +32,22 @@ struct Dashboard: View {
                 CaffeineControl(caffeine: app.caffeine) { app.tool = .caffeine }
                 Divider()
                 HStack {
-                    ControlLabel("Nettoyer le Mac", icon: "keyboard") {
+                    ControlLabel("Nettoyer le clavier et l’écran", icon: "keyboard") {
                         Text("Clavier et clics bloqués pendant 2 min")
                     }
                     Spacer(minLength: ToolLayout.gap)
                     Button("Démarrer", action: app.startCleaning)
                         .accessibilityLabel("Démarrer le mode Nettoyage")
                         .help("Appuyez sur les deux touches Maj pour quitter avant la fin.")
+                }
+                Divider()
+                HStack {
+                    ControlLabel("Stockage du Mac", icon: "chart.pie") {
+                        Text("Répartition de l’espace et nettoyage")
+                    }
+                    Spacer(minLength: ToolLayout.gap)
+                    Button("Analyser") { showsStorage = true }
+                        .accessibilityLabel("Analyser le stockage du Mac")
                 }
             }
             .padding(.top, ToolLayout.section)
@@ -45,32 +63,6 @@ struct Dashboard: View {
 
     private func action(_ title: String, _ action: LaunchAction) -> some View {
         ToolAction(title: title, icon: action.symbol, height: ToolLayout.rowHeight) { app.perform(action) }
-    }
-}
-
-private struct ControlLabel<Detail: View>: View {
-    let title: String
-    let icon: String
-    let detail: Detail
-
-    init(_ title: String, icon: String, @ViewBuilder detail: () -> Detail) {
-        self.title = title
-        self.icon = icon
-        self.detail = detail()
-    }
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.title3)
-                .frame(width: 22)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).fontWeight(.medium)
-                detail.font(.callout).foregroundStyle(.secondary)
-            }
-        }
-        .frame(minHeight: ToolLayout.rowHeight, alignment: .leading)
     }
 }
 

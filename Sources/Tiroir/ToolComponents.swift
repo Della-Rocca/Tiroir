@@ -42,6 +42,32 @@ struct ToolAction: View {
     }
 }
 
+struct ControlLabel<Detail: View>: View {
+    let title: String
+    let icon: String
+    let detail: Detail
+
+    init(_ title: String, icon: String, @ViewBuilder detail: () -> Detail) {
+        self.title = title
+        self.icon = icon
+        self.detail = detail()
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.title3)
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).fontWeight(.medium)
+                detail.font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .frame(minHeight: ToolLayout.rowHeight, alignment: .leading)
+    }
+}
+
 struct ToolPlaceholder<Actions: View>: View {
     let icon: String
     let title: String
