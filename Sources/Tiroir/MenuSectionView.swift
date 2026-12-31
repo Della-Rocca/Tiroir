@@ -36,7 +36,7 @@ struct MenuSectionView: View {
                                 detail: "Activez le chevron pour choisir les icônes à garder en haut, à placer dans la mini-barre ou à masquer.")
             case .collapsed:
                 ToolPlaceholder(icon: "chevron.down", title: "Barre repliée",
-                                detail: "Cliquez sur le chevron pour ouvrir la mini-barre. Un clic droit permet de modifier les groupes.") {
+                                detail: "Survolez le chevron pour ouvrir la mini-barre. Un clic droit permet de modifier les groupes.") {
                     Button("Modifier les groupes", action: section.edit)
                     if allowed { Button("Afficher la mini-barre", action: section.showStrip) }
                 }
@@ -129,10 +129,31 @@ struct MenuSectionView: View {
 struct IconGroups: View {
     let icons: [MenuIcon]
     let hiddenKeys: Set<String>
-    let move: (MenuIcon, MenuIconGroup) -> Void
+    let move: (MenuIcon, MenuIconGroup, Int?) -> Void
     @State private var selectedID: CGWindowID?
-    @State private var target: MenuIconGroup?
-    @State private var dragSession = UUID().uuidString
+    @Namespace private var editor
+    @GestureState private var drag: (icon: MenuIcon, point: CGPoint)?
+    @State private var rows: [MenuIconGroup: CGRect] = [:]
+    @State private var frames: [CGWindowID: CGRect] = [:]
+
+    private var target: MenuIconGroup? {
+        guard let drag else { return nil }
+        return group(at: drag.point)
+    }
+
+    private func group(at point: CGPoint) -> MenuIconGroup? {
+        MenuIconGroup.allCases.first { rows[$0]?.insetBy(dx: 0, dy: -4).contains(point) == true }
+    }
+
+    private func insertion(for icon: MenuIcon, at point: CGPoint, in group: MenuIconGroup) -> (rank: Int, x: CGFloat) {
+        let others = icons.filter { $0.id != icon.id && $0.group(hiddenKeys: hiddenKeys) == group }
+        let positions = others.compactMap { frames[$0.id] }
+        let end = group == .visible ? (others.lastIndex(where: { $0.movable }).map { $0 + 1 } ?? 0) : others.count
+        let rank = min(end, positions.prefix { $0.midX < point.x }.count)
+        let bounds = rows[group] ?? .zero
+        let x = rank < positions.count ? positions[rank].minX - 1 : (positions.last?.maxX ?? bounds.minX + 4) + 1
+        return (rank, max(bounds.minX + 5, min(x, bounds.maxX - 5)))
+    }
 
     private var selected: MenuIcon? { icons.first { $0.id == selectedID } }
 
@@ -141,7 +162,7 @@ struct IconGroups: View {
             if let selected {
                 Text("Déplacer « \(selected.title) »").lineLimit(1)
             } else {
-                Text("Glissez une icône ou cliquez dessus pour choisir son groupe.")
+                Text("Glissez une icône pour la déplacer ou cliquez dessus.")
                     .foregroundStyle(.secondary)
             }
             ForEach(MenuIconGroup.allCases, id: \.self) { group in
@@ -149,6 +170,24 @@ struct IconGroups: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .coordinateSpace(name: editor)
+        .overlay(alignment: .topLeading) {
+            if let drag {
+                if let target, let bounds = rows[target] {
+                    let slot = insertion(for: drag.icon, at: drag.point, in: target)
+                    Capsule().fill(.tint).frame(width: 3, height: 32)
+                        .position(x: slot.x, y: bounds.maxY - 22)
+                        .allowsHitTesting(false)
+                }
+                MenuIconImage(icon: drag.icon)
+                    .padding(3)
+                    .background(Color(white: 0.32), in: RoundedRectangle(cornerRadius: 8))
+                    .shadow(radius: 3, y: 1)
+                    .position(drag.point)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 
     private func row(_ group: MenuIconGroup, icons: [MenuIcon]) -> some View {
@@ -157,7 +196,7 @@ struct IconGroups: View {
                 Text(group.rawValue).font(.headline)
                 Spacer()
                 if let selected, selected.group(hiddenKeys: hiddenKeys) != group {
-                    Button("Placer ici") { assign(selected, to: group) }
+                    Button("Placer ici") { assign(selected, to: group, at: nil) }
                         .buttonStyle(.link)
                         .accessibilityLabel("Déplacer \(selected.title) dans le groupe \(group.rawValue)")
                 }
@@ -170,25 +209,10 @@ struct IconGroups: View {
                     ScrollView(.horizontal) {
                         HStack(spacing: 2) {
                             ForEach(icons) { icon in
-                                if icon.movable {
-                                    Button { selectedID = selectedID == icon.id ? nil : icon.id } label: {
-                                        MenuIconImage(icon: icon)
-                                            .background(selectedID == icon.id ? Color.accentColor : Color.clear,
-                                                        in: RoundedRectangle(cornerRadius: 6))
+                                tile(icon)
+                                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(editor)) } action: {
+                                        frames[icon.id] = $0
                                     }
-                                    .buttonStyle(.plain)
-                                    .draggable(dragSession + String(icon.id)) { MenuIconImage(icon: icon) }
-                                    .help(icon.title)
-                                    .accessibilityLabel(icon.title)
-                                    .accessibilityAddTraits(selectedID == icon.id ? .isSelected : [])
-                                } else {
-                                    MenuIconImage(icon: icon)
-                                        .overlay(alignment: .bottomTrailing) {
-                                            Image(systemName: "lock.fill").font(.system(size: 9)).foregroundStyle(.white)
-                                        }
-                                        .help("\(icon.title) est fixe dans macOS")
-                                        .accessibilityLabel("\(icon.title), icône fixe")
-                                }
                             }
                         }
                         .padding(.horizontal, 5)
@@ -205,20 +229,46 @@ struct IconGroups: View {
             }
             .contentShape(Rectangle())
         }
-        .dropDestination(for: String.self) { values, _ in
-            guard let icon = self.icons.first(where: { dragSession + String($0.id) == values.first }),
-                  icon.movable else { return false }
-            assign(icon, to: group)
-            return true
-        } isTargeted: { hovering in
-            if hovering { target = group }
-            else if target == group { target = nil }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(editor)) } action: {
+            rows[group] = $0
         }
     }
 
-    private func assign(_ icon: MenuIcon, to group: MenuIconGroup) {
+    @ViewBuilder private func tile(_ icon: MenuIcon) -> some View {
+        if icon.movable {
+            Button { selectedID = selectedID == icon.id ? nil : icon.id } label: {
+                MenuIconImage(icon: icon)
+                    .background(selectedID == icon.id ? Color.accentColor : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 6))
+            }
+            .buttonStyle(.plain)
+            .opacity(drag?.icon.id == icon.id ? 0.3 : 1)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 3, coordinateSpace: .named(editor))
+                    .updating($drag) { value, state, _ in state = (icon, value.location) }
+                    .onEnded { value in
+                        guard let group = group(at: value.location) else { return }
+                        let slot = insertion(for: icon, at: value.location, in: group)
+                        assign(icon, to: group, at: slot.rank)
+                    }
+            )
+            .help(icon.title)
+            .accessibilityLabel(icon.title)
+            .accessibilityAddTraits(selectedID == icon.id ? .isSelected : [])
+        } else {
+            MenuIconImage(icon: icon)
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "lock.fill").font(.system(size: 9)).foregroundStyle(.white)
+                }
+                .help("\(icon.title) est fixe dans macOS")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(icon.title), icône fixe")
+        }
+    }
+
+    private func assign(_ icon: MenuIcon, to group: MenuIconGroup, at index: Int?) {
         selectedID = nil
-        move(icon, group)
+        move(icon, group, index)
     }
 }
 

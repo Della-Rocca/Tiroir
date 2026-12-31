@@ -23,21 +23,30 @@ let expected = key.publicKey.rawRepresentation.base64EncodedString()
 guard try String(contentsOf: anchor, encoding: .utf8).contains(expected) else {
     fatalError("La clé de publication ne correspond pas à cette application.")
 }
-let checking = CommandLine.arguments.last == "--check"
-let plist = checking ? "Resources/Info.plist" : "Tiroir.app/Contents/Info.plist"
-let info = try PropertyListSerialization.propertyList(from: Data(contentsOf: URL(filePath: plist)), format: nil) as? [String: Any]
 struct Manifest: Decodable { let payload: Data; let signature: Data }
-struct Release: Decodable { let build: Int }
+struct Release: Decodable {
+    let build: Int
+    let version: String
+}
 let previous = URL(filePath: "Updates/manifest.json")
 var lastBuild = 0
 if manager.fileExists(atPath: previous.path) {
     let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: previous))
     guard key.publicKey.isValidSignature(manifest.signature, for: manifest.payload) else {
-        print("Signature du manifeste précédent invalide. Publication annulée.")
+        FileHandle.standardError.write(Data("Signature du manifeste précédent invalide. Publication annulée.\n".utf8))
         exit(1)
     }
-    lastBuild = try JSONDecoder().decode(Release.self, from: manifest.payload).build
+    let release = try JSONDecoder().decode(Release.self, from: manifest.payload)
+    if CommandLine.arguments.last == "--previous" {
+        print("\(release.version) \(release.build)")
+        exit(0)
+    }
+    lastBuild = release.build
 }
+if CommandLine.arguments.last == "--previous" { exit(0) }
+let checking = CommandLine.arguments.dropFirst().first == "--check"
+let plist = checking ? (CommandLine.arguments.dropFirst(2).first ?? "Resources/Info.plist") : "Tiroir.app/Contents/Info.plist"
+let info = try PropertyListSerialization.propertyList(from: Data(contentsOf: URL(filePath: plist)), format: nil) as? [String: Any]
 guard let version = info?["CFBundleShortVersionString"] as? String, !version.isEmpty,
       let raw = info?["CFBundleVersion"] as? String,
       let build = Int(raw), String(build) == raw, build > lastBuild else {
@@ -53,4 +62,4 @@ let payload = try JSONSerialization.data(withJSONObject: [
 let envelope = ["payload": payload.base64EncodedString(), "signature": try key.signature(for: payload).base64EncodedString()]
 try JSONSerialization.data(withJSONObject: envelope, options: [.prettyPrinted, .sortedKeys])
     .write(to: output.appending(path: "manifest.json"), options: .atomic)
-print("Tiroir \(version) (\(build))")
+print("Manifeste signé pour la version \(version) (build \(build)).")

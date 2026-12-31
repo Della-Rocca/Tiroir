@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Testing
 @testable import Tiroir
 
@@ -77,6 +78,28 @@ struct InterfaceTests {
         #expect(app.presentation.showsSidebar)
         app.openPanel(.dashboard, at: nil, toggle: true)
         #expect(!app.visible)
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func menuIconSwitchShowsWhiteThumbOnFirstDisplay(scheme: ColorScheme, enabled: Bool) throws {
+        _ = NSApplication.shared
+        let view = NSHostingView(rootView: MenuIconSwitch(title: "Notes", isOn: .constant(enabled))
+            .environment(\.colorScheme, scheme)
+            .environment(\.layoutDirection, .leftToRight))
+        view.setFrameSize(view.fittingSize)
+        view.layoutSubtreeIfNeeded()
+        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: image)
+
+        func whiteness(at x: Int) throws -> CGFloat {
+            let color = try #require(image.colorAt(x: x, y: image.pixelsHigh / 2)?.usingColorSpace(.sRGB))
+            return min(color.redComponent, color.greenComponent, color.blueComponent) * color.alphaComponent
+        }
+        let inset = image.pixelsWide / 5
+        let thumb = try whiteness(at: enabled ? image.pixelsWide - inset : inset)
+        let track = try whiteness(at: enabled ? inset : image.pixelsWide - inset)
+        #expect(thumb > 0.95)
+        #expect(thumb > track + 0.05)
     }
 
     @Test func settingsToolbarKeepsTheWindowSizeOnEveryPage() async throws {

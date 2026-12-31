@@ -4,6 +4,35 @@ import Testing
 
 @MainActor
 struct PocketShelfTests {
+    @Test func manualShelfSurvivesFinderSelectionAndCancelledDrags() throws {
+        _ = NSApplication.shared
+        let shelf = PocketShelf(pocket: Pocket())
+        defer { shelf.stop() }
+        let button = NSStatusBarButton(frame: .zero)
+        shelf.toggle(at: button)
+        try #require(shelf.isVisible)
+        for _ in 0..<4 { shelf.finishTracking() }
+        #expect(shelf.isVisible)
+        shelf.enter()
+        shelf.endDrag()
+        #expect(shelf.isVisible)
+        shelf.toggle(at: button)
+        #expect(!shelf.isVisible)
+        shelf.enter()
+        shelf.endDrag()
+        #expect(!shelf.isVisible)
+
+        shelf.toggle(at: button)
+        let urls = (1...3).map { URL(filePath: "/tmp/Selection-\($0)") }
+        shelf.stage(urls)
+        shelf.endDrag()
+        shelf.finishTracking()
+        #expect(shelf.isVisible)
+        #expect(shelf.items == urls)
+        shelf.fold()
+        #expect(!shelf.isVisible)
+    }
+
     @Test func clearEmptiesOnlyTheShelfAndKeepsOriginalsAvailable() throws {
         let board = NSPasteboard.withUniqueName()
         let pocket = Pocket(copyBoard: board)

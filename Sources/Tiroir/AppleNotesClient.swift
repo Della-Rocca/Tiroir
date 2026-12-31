@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 struct AppleNotesRemoteNote: Sendable {
     let id: String
@@ -15,12 +15,13 @@ struct AppleNotesSnapshot: Sendable {
 protocol AppleNotesClient: Sendable {
     func open(id: String) async throws
     func openFolder(id: String) async throws
-    func snapshot(expectedFolderID: String?) async throws -> AppleNotesSnapshot
+    func snapshot(expectedFolderID: String?, allowLaunch: Bool) async throws -> AppleNotesSnapshot
     func create(body: String, in folderID: String) async throws -> AppleNotesRemoteNote
     func update(body: String, replacing note: AppleNotesRemoteNote, in folderID: String) async throws -> AppleNotesRemoteNote?
 }
 
 enum AppleNotesError: LocalizedError {
+    case notRunning
     case automationDenied
     case noICloudAccount
     case ambiguousFolder
@@ -31,6 +32,7 @@ enum AppleNotesError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
+        case .notRunning: "La synchronisation reprendra à l’ouverture de Notes sur le Mac."
         case .automationDenied: "Autorisez Tiroir à contrôler Notes dans Réglages Système › Confidentialité et sécurité › Automatisation."
         case .noICloudAccount: "Activez Notes pour votre compte iCloud dans Réglages Système."
         case .ambiguousFolder: "Le dossier Tiroir dans Notes doit être unique, à la racine d’iCloud et non partagé."
@@ -42,18 +44,24 @@ enum AppleNotesError: LocalizedError {
 }
 
 struct ScriptAppleNotesClient: AppleNotesClient {
+    static let bundleID = "com.apple.Notes"
+    private static var isRunning: Bool {
+        NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .contains { !$0.isTerminated }
+    }
+
     func open(id: String) async throws {
-        try await call("showNote", arguments: [id]) { _ in () }
+        try await call("showNote", allowLaunch: true, arguments: [id]) { _ in () }
     }
 
     func openFolder(id: String) async throws {
-        try await call("showFolder", arguments: [id]) { _ in () }
+        try await call("showFolder", allowLaunch: true, arguments: [id]) { _ in () }
     }
 
     private static let queue = DispatchQueue(label: "local.tiroir.apple-notes", qos: .utility)
 
-    func snapshot(expectedFolderID: String?) async throws -> AppleNotesSnapshot {
-        try await call("fetch", arguments: [expectedFolderID ?? ""]) { reply in
+    func snapshot(expectedFolderID: String?, allowLaunch: Bool) async throws -> AppleNotesSnapshot {
+        try await call("fetch", allowLaunch: allowLaunch, arguments: [expectedFolderID ?? ""]) { reply in
             guard let folderID = reply.atIndex(1)?.stringValue, let notes = reply.atIndex(2) else {
                 throw AppleNotesError.invalidReply
             }
@@ -84,12 +92,14 @@ struct ScriptAppleNotesClient: AppleNotesClient {
     }
 
     private func call<Value: Sendable>(
-        _ handler: String, arguments: [String], decode: @escaping @Sendable (NSAppleEventDescriptor) throws -> Value
+        _ handler: String, allowLaunch: Bool = false, arguments: [String], decode: @escaping @Sendable (NSAppleEventDescriptor) throws -> Value
     ) async throws -> Value {
         try await withCheckedThrowingContinuation { continuation in
             Self.queue.async {
                 continuation.resume(with: Result {
-                    try decode(Self.run(handler, arguments: arguments))
+                    // Un Apple Event adressé à une app fermée peut la lancer.
+                    guard allowLaunch || Self.isRunning else { throw AppleNotesError.notRunning }
+                    return try decode(Self.run(handler, arguments: arguments))
                 })
             }
         }

@@ -198,21 +198,16 @@ private struct MenuSettings: View {
                                    isOn: includes(tool, in: $preferences.favorites))
                                 .toggleStyle(.checkbox)
                                 .labelsHidden()
-                            Toggle("Afficher \(tool.menuTitle) dans la barre des menus",
-                                   isOn: includes(tool, in: $preferences.icons))
-                                .toggleStyle(.switch)
-                                .controlSize(.small)
-                                .labelsHidden()
+                            MenuIconSwitch(title: "Afficher \(tool.menuTitle) dans la barre des menus",
+                                           isOn: includes(tool, in: $preferences.icons))
                         }
                         .frame(minHeight: 22)
                     }
                     GridRow {
                         Label(PocketShelf.title, systemImage: PocketShelf.icon)
                         Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                        Toggle("Afficher le volet de dépôt dans la barre des menus", isOn: $preferences.shelfIcon)
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                            .labelsHidden()
+                        MenuIconSwitch(title: "Afficher le volet de dépôt dans la barre des menus",
+                                       isOn: $preferences.shelfIcon)
                     }
                     .frame(minHeight: 22)
                 }
@@ -241,6 +236,36 @@ private struct MenuSettings: View {
             if enabled { selection.wrappedValue.insert(tool) }
             else { selection.wrappedValue.remove(tool) }
         })
+    }
+}
+
+struct MenuIconSwitch: View {
+    let title: String
+    @Binding var isOn: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Toggle(title, isOn: $isOn)
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .labelsHidden()
+            .overlay {
+                // Dessiner la pastille dès le premier rendu et laisser macOS gérer les interactions.
+                track.allowsHitTesting(false).accessibilityHidden(true)
+            }
+    }
+
+    private var track: some View {
+        Capsule()
+            .fill(isOn ? Color.accentColor : Color(nsColor: .unemphasizedSelectedContentBackgroundColor))
+            .overlay(alignment: isOn ? .trailing : .leading) {
+                Capsule()
+                    .fill(.white)
+                    .aspectRatio(1.6, contentMode: .fit)
+                    .shadow(color: .black.opacity(0.16), radius: 1, y: 0.5)
+                    .padding(2)
+            }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isOn)
     }
 }
 

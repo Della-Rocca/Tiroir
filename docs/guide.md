@@ -29,13 +29,13 @@ Pour changer d’outil, cliquez sur une autre icône séparée ou sur **Afficher
 
 Dans **Icônes**, activez **Afficher le chevron**. Autorisez l’enregistrement de l’écran pour afficher les icônes de la barre des menus, y compris celles des autres apps. Les aperçus restent en mémoire. **Autoriser le déplacement…** ouvre la demande d’accès à l’accessibilité de macOS.
 
-Glissez une icône dans le groupe voulu, ou cliquez sur l’icône puis sur **Placer ici**.
+Glissez une icône entre deux autres pour changer son rang ou déposez-la dans une autre rangée. Le trait bleu indique la position de dépôt. Pour changer de groupe au clic, sélectionnez l’icône puis cliquez sur **Placer ici**.
 
 - **Barre des menus** garde l’icône en haut de l’écran.
 - **Mini-barre** affiche l’icône dans une rangée sous le chevron.
 - **Masquées** retire l’icône des deux barres. Elle reste accessible dans l’éditeur de groupes.
 
-Cliquez sur **Replier**, puis sur le chevron pour ouvrir la mini-barre. Sélectionnez une icône pour ouvrir son menu. Les icônes des autres apps peuvent réapparaître brièvement dans la barre du Mac pendant cette action. Un clic droit sur le chevron rouvre les groupes. **Option + clic** déplie la barre du Mac.
+Cliquez sur **Replier**, puis survolez le chevron pour ouvrir la mini-barre. Sélectionnez une icône pour ouvrir son menu. Les icônes des autres apps peuvent réapparaître brièvement dans la barre du Mac pendant cette action. Un clic droit sur le chevron rouvre les groupes. **Option + clic** déplie la barre du Mac.
 
 Les éléments marqués d’un cadenas sont fixes. Certaines apps fournissent à macOS un nom générique identique. Pour ces icônes, il peut être nécessaire de choisir à nouveau **Masquées** après un redémarrage. Si une icône a changé, cliquez sur **Actualiser**.
 
@@ -88,7 +88,7 @@ Dans une note, utilisez **Aa** pour transformer un paragraphe en titre ou reveni
 
 Dans **Notes** de Tiroir, cliquez sur la roue dentée et activez **Synchroniser avec Notes iCloud**, puis autorisez Tiroir à contrôler Notes. **Ouvrir le dossier Tiroir** affiche ce dossier dans l’app Notes du Mac. Sur iPhone, choisissez **Notes > Dossiers > iCloud > Tiroir**. La vue **Tout iCloud** regroupe les notes de tous les dossiers. Activez [Notes iCloud sur vos appareils](https://support.apple.com/fr-fr/guide/icloud/-mm8685520792/icloud) avec le même compte Apple.
 
-À l’activation, Tiroir copie les notes locales non vides et importe le texte des notes accessibles de ce dossier. Quand vous quittez l’outil Notes ou fermez le panneau, Tiroir enregistre les changements locaux et lance une synchronisation si elle est activée. La synchronisation s’exécute aussi à l’ouverture de Notes, après une modification locale et toutes les 45 secondes pendant la consultation. Utilisez **Synchroniser maintenant** pour la relancer. Tiroir envoie les styles et les tableaux en HTML. Notes peut adapter ce rendu. Pour modifier un tableau natif ou consulter les pièces jointes, choisissez **Ouvrir la note dans Notes** dans les réglages de l’outil, une fois la note synchronisée.
+À l’activation, Tiroir copie les notes locales non vides et importe le texte des notes accessibles de ce dossier. Tiroir enregistre les modifications sur le Mac même si l’app Notes est fermée. La synchronisation automatique attend que vous ouvriez Notes sur le Mac. Elle se fait à l’ouverture et à la fermeture de la mini-app, après une modification locale et toutes les 45 secondes pendant la consultation. **Synchroniser maintenant** peut lancer Notes. Tiroir envoie les styles et les tableaux en HTML. Notes peut adapter ce rendu. Pour modifier un tableau natif ou consulter les pièces jointes, choisissez **Ouvrir la note dans Notes** dans les réglages de l’outil, une fois la note synchronisée.
 
 Tiroir garde les pièces jointes dans Notes. Si une note existe déjà dans Notes ou si les deux versions ont changé, modifier sa copie locale peut créer une seconde note pour préserver l’original. Les suppressions restent propres à chaque app. Désactiver la synchronisation conserve les copies des deux côtés.
 
@@ -199,7 +199,11 @@ La recherche se fait sans compte GitHub. Tiroir vérifie la signature Ed25519 du
 
 ### Publier une version
 
-Sur le Mac de publication, modifiez les deux champs de `Resources/Info.plist`. Utilisez un entier croissant pour `CFBundleVersion` (par exemple `19` après `18`) et le numéro visible pour `CFBundleShortVersionString` (par exemple `0.18.1`). Lancez `./publish.command` pour tester et compiler l’app signée, puis générer le DMG et les fichiers de mise à jour. Validez le code et les fichiers générés dans `Updates/` dans le même commit. Poussez la branche `stable` sur GitHub.
+1. Dans GitHub Desktop, sélectionnez la branche `stable` et vérifiez les changements. Le commit inclura aussi les nouveaux fichiers non ignorés dans `Sources/`, `Tests/`, `Scripts/`, `Resources/` et `docs/`.
+2. Dans le Finder, ouvrez le dossier Tiroir et double-cliquez sur `publish.command`. Le script lance les tests, compile et signe l’app, puis crée un commit local avec le projet, le DMG, le ZIP et le manifeste signé.
+3. Vérifiez le commit dans GitHub Desktop et cliquez sur **Push origin**. Si l’envoi échoue, réessayez depuis GitHub Desktop. Tant que le manifeste local attend son envoi, le script ne crée pas de deuxième version.
+
+Le script augmente automatiquement le numéro de correctif et le numéro de build, par exemple de `0.18.7` (26) à `0.18.8` (27). Pour choisir une autre version, modifiez `CFBundleShortVersionString` dans `Resources/Info.plist` avant le double-clic. Un `CFBundleVersion` déjà supérieur au build publié est conservé. Le titre du commit reprend uniquement la version visible.
 
 Sur le Mac de publication, conservez le nom du certificat dans `~/Library/Application Support/Tiroir/Publication/codesign-identity` et l’expression d’identité macOS dans `codesign-requirement`, dans le même dossier. Cette expression est la partie qui suit `designated =>` dans la sortie de `codesign -d -r- Tiroir.app` sur une app signée avec le certificat choisi. Le script vérifie que la version correspond à cette identité avant de créer le ZIP. Les utilisateurs qui passent d’une version à signature ad hoc à cette identité peuvent devoir confirmer de nouveau l’accès dans Réglages Système une fois.
 

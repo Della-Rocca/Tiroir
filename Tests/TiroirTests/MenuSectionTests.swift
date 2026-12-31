@@ -105,3 +105,50 @@ extension MenuSectionTests {
         #expect(MenuIcon.label(for: "Tiroir.colors", owner: nil, index: 1) == Tool.colors.menuTitle)
     }
 }
+
+extension MenuSectionTests {
+    private func sample(_ id: CGWindowID, _ x: CGFloat, movable: Bool = true) -> MenuIcon {
+        MenuIcon(id: id, key: "key-\(id)", frame: item(x), title: "Test", image: NSImage(size: item(x).size),
+                 hiddenWhenCollapsed: x < -300, movable: movable)
+    }
+
+    @Test func reordersVisibleIconsWithoutCrossingFixedSystemItems() {
+        let first = sample(10, -200)
+        let second = sample(11, -168)
+        let third = sample(12, -136)
+        let clock = sample(13, -104, movable: false)
+        let all = [sample(9, -340), first, second, third, clock]
+        let right = MenuIconPlacement.plan(for: first, group: .visible, index: 3, icons: all)
+        let left = MenuIconPlacement.plan(for: third, group: .visible, index: 0, icons: all)
+        #expect(right.neighbor?.id == third.id)
+        #expect(left.neighbor?.id == first.id)
+        #expect(!right.matches(first, in: all))
+        #expect(!left.matches(third, in: all))
+        #expect(right.matches(sample(10, -136), in: [second, sample(12, -168), sample(10, -136), clock]))
+        #expect(left.matches(sample(12, -200), in: [sample(12, -200), sample(10, -168), sample(11, -136), clock]))
+        guard case .unchanged = MenuIconPlacement.plan(for: second, group: .visible, index: 1, icons: all)
+        else { Issue.record("Un dépôt sur place ne doit pas simuler de clic."); return }
+    }
+
+    @Test func localMovesDoNotNeedToDragAWindowUnderTheNotch() {
+        let folded = sample(1, -370)
+        let visible = sample(2, -200)
+        let all = [folded, visible]
+        for group in [MenuIconGroup.mini, .hidden] {
+            guard case .folded = MenuIconPlacement.plan(for: folded, group: group, index: 0, icons: all),
+                  case .across = MenuIconPlacement.plan(for: visible, group: group, index: 0, icons: all)
+            else { Issue.record("Le changement de côté doit dépendre de la position réelle."); return }
+        }
+        let target = MenuIconPlacement.plan(for: folded, group: .visible, index: 1, icons: all)
+        #expect(target.neighbor?.id == visible.id)
+    }
+
+    @Test func nativeDestinationClearsTheNeighborsMidpointWithoutOvershooting() {
+        let layout = MenuBarLayout(screen: screen, divider: item(-300), chevron: item(-268), main: item(-236))
+        let right = layout.destination(for: item(-200), beside: item(-136), after: true)
+        let left = layout.destination(for: item(-136), beside: item(-200), after: false)
+        #expect(right.x > item(-136).midX && item(-136).contains(right))
+        #expect(left.x < item(-200).midX && item(-200).contains(left))
+        #expect(layout.destination(for: item(-340), movingRight: true).x > layout.chevron.maxX)
+    }
+}

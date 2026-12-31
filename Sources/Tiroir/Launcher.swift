@@ -117,10 +117,15 @@ final class MenuBar: NSObject {
             if app?.visible == true, app?.tool == .menuBar { app?.menuSection.edit() }
             app?.openPanel(.menuBar, at: button)
         }
+        app.menuSection.canHover = { [weak app] in app?.canShowStrip == true }
         app.menuSection.openTool = { [weak self] tool, shift, anchor in
             self?.open(tool, at: anchor, flags: shift ? .shift : [])
         }
         app.menuSection.openShelf = { [weak app] anchor in app?.toggleShelf(at: anchor) }
+        app.menuSection.compactableItems = { [weak self] in
+            guard let self else { return [] }
+            return Array(self.extras.values) + [self.shelfItem].compactMap { $0 }
+        }
     }
 
     private func updateShelf(enabled: Bool, count: Int) {

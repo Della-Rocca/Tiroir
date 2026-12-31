@@ -25,7 +25,7 @@ struct AppleNotesSettings: View {
                         Button("Ouvrir la note dans Notes", systemImage: "note.text") { sync.open(pageID) }
                             .disabled(sync.status == .running)
                     }
-                    Button("Synchroniser maintenant", systemImage: "arrow.clockwise") { sync.synchronize() }
+                    Button("Synchroniser maintenant", systemImage: "arrow.clockwise") { sync.synchronize(allowLaunch: true) }
                         .disabled(sync.status == .running)
                 }
                 if let message {
@@ -38,6 +38,7 @@ struct AppleNotesSettings: View {
     private var message: String? {
         switch sync.status {
         case .idle: nil
+        case .waitingForNotes: AppleNotesError.notRunning.localizedDescription
         case .running: "Synchronisation en cours…"
         case .completed: "Dossier Tiroir synchronisé."
         case .conflict: "Les deux versions de la note ont été conservées."

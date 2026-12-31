@@ -10,9 +10,12 @@ final class MenuSection: NSObject, ObservableObject {
     @Published private(set) var busy = false
     @Published private(set) var loading = false
     private var collapseAfterOperation = false
+    var canHover: () -> Bool = { true }
     var openTool: ((Tool, Bool, NSStatusBarButton) -> Void)?
     var openShelf: ((NSStatusBarButton) -> Void)?
     @Published private(set) var hiddenKeys: Set<String>
+    var compactableItems: () -> [NSStatusItem] = { [] }
+    private var foldedOrder: FoldedIconOrder
     private let defaults: UserDefaults
     private static let key = "menu.section"
     private static let hiddenKey = "menu.hiddenIcons"
@@ -27,6 +30,7 @@ final class MenuSection: NSObject, ObservableObject {
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
+        foldedOrder = FoldedIconOrder(defaults: defaults)
         hiddenKeys = Set(defaults.stringArray(forKey: Self.hiddenKey) ?? [])
     }
 
@@ -58,7 +62,7 @@ final class MenuSection: NSObject, ObservableObject {
         busy = false
         loading = false
         collapseAfterOperation = false
-        strip.dismiss()
+        strip.stopTracking()
         for item in [divider, chevron].compactMap({ $0 }) {
             NSStatusBar.system.removeStatusItem(item)
         }
@@ -124,30 +128,41 @@ final class MenuSection: NSObject, ObservableObject {
         }
     }
 
-    private func readIcons() async {
-        guard CGPreflightScreenCaptureAccess() else { icons = []; return }
-        guard let layout, layout.canCollapse else {
-            notice = "Placez le chevron à gauche de Tiroir avec ⌘, puis actualisez."
-            return
+    @discardableResult
+    private func readIcons() async -> Bool {
+        guard CGPreflightScreenCaptureAccess() else { icons = []; return false }
+        // Une autre icône peut apparaître pendant la lecture des aperçus.
+        for _ in 0..<2 {
+            guard let layout, layout.canCollapse else {
+                notice = "Placez le chevron à gauche de Tiroir avec ⌘, puis actualisez."
+                return false
+            }
+            do {
+                let results = try await MenuIcon.read(in: layout)
+                try Task.checkCancellation()
+                guard self.layout == layout else { continue }
+                icons = foldedOrder.sorted(results)
+                notice = results.isEmpty ? "Aucune icône détectée. Actualisez la barre." : nil
+                return true
+            } catch { break }
         }
-        do {
-            let results = try await MenuIcon.read(in: layout)
-            try Task.checkCancellation()
-            guard self.layout == layout else { return }
-            icons = results
-            notice = results.isEmpty ? "Aucune icône détectée. Actualisez la barre." : nil
-        } catch {
-            if !Task.isCancelled { notice = "Impossible de lire la barre des menus. Actualisez pour réessayer." }
-        }
+        if !Task.isCancelled { notice = "Impossible de lire la barre des menus. Actualisez pour réessayer." }
+        return false
     }
 
-    func move(_ icon: MenuIcon, to group: MenuIconGroup) {
-        guard state == .expanded, !busy, icon.movable, let layout,
-              icons.contains(where: { $0.id == icon.id }), icon.group(hiddenKeys: hiddenKeys) != group else { return }
-        let shouldHide = group != .visible
-        if shouldHide == icon.hiddenWhenCollapsed {
-            assign(icon, to: group)
+    func move(_ source: MenuIcon, to group: MenuIconGroup, at index: Int?) {
+        guard state == .expanded, !busy, source.movable else { return }
+        guard let icon = icons.first(where: { $0.id == source.id && $0.key == source.key && $0.movable }) else {
+            notice = "Cette icône a changé. Actualisez la barre."
             return
+        }
+        let placement = MenuIconPlacement.plan(for: icon, group: group, index: index, icons: icons)
+        switch placement {
+        case .unchanged: return
+        case .folded:
+            assign(icon, to: group, at: index)
+            return
+        default: break
         }
         guard AXIsProcessTrusted() else {
             notice = "Autorisez le déplacement ou glissez l’icône avec ⌘ dans la barre du Mac."
@@ -155,30 +170,65 @@ final class MenuSection: NSObject, ObservableObject {
         }
         busy = true
         loading = false
+        notice = nil
         operation?.cancel()
         operation = Task { [weak self] in
-            // Laisser macOS terminer le dépôt SwiftUI avant de déplacer l’icône système.
-            do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
             guard let self else { return }
             defer { self.finishOperation() }
-            let moved = await icon.move(across: layout)
-            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
-            await self.readIcons()
-            guard !Task.isCancelled else { return }
-            guard moved, let updated = self.icons.first(where: { $0.id == icon.id }),
-                  updated.hiddenWhenCollapsed == shouldHide else {
-                self.notice = "Déplacement refusé. Essayez avec ⌘ dans la barre du Mac."
-                return
-            }
-            self.assign(updated, to: group)
+            do {
+                try await Task.sleep(for: .milliseconds(90))
+                let moved = try await self.performMove(icon, placement: placement)
+                try await Task.sleep(for: .milliseconds(230))
+                guard await self.readIcons(), !Task.isCancelled else { return }
+                guard moved, let updated = self.icons.first(where: { $0.id == icon.id }),
+                      updated.hiddenWhenCollapsed == (group != .visible), placement.matches(updated, in: self.icons) else {
+                    self.notice = "Déplacement refusé. Essayez avec ⌘ dans la barre du Mac."
+                    return
+                }
+                self.assign(updated, to: group, at: index)
+            } catch { return }
         }
     }
 
-    private func assign(_ icon: MenuIcon, to group: MenuIconGroup) {
+    private func performMove(_ icon: MenuIcon, placement: MenuIconPlacement) async throws -> Bool {
+        guard let initial = layout, let source = icon.position(in: initial) else { return false }
+        var reduced: [(NSStatusItem, CGFloat)] = []
+        defer { for (item, length) in reduced { item.length = length } }
+
+        // Réserver de la place à droite de l’encoche sans retirer ni recréer les icônes épinglées.
+        if !source.onScreen || placement.neighbor?.position(in: initial)?.onScreen == false {
+            for item in compactableItems() {
+                guard let name = item.autosaveName, !icon.matchesStatusItem(name),
+                      placement.neighbor?.matchesStatusItem(name) != true else { continue }
+                reduced.append((item, item.length))
+                item.length = 0
+            }
+            try await Task.sleep(for: .milliseconds(220))
+        }
+        guard let current = layout, let position = icon.position(in: current), position.onScreen else { return false }
+        let end: CGPoint
+        switch placement {
+        case .beside(let neighbor, let after):
+            guard let other = neighbor.position(in: current), other.onScreen else { return false }
+            end = current.destination(for: position.frame, beside: other.frame, after: after)
+        case .across:
+            end = current.destination(for: position.frame, movingRight: icon.hiddenWhenCollapsed)
+        default: return false
+        }
+        let sent = await icon.move(in: current, to: end)
+        if !reduced.isEmpty { try await Task.sleep(for: .milliseconds(180)) }
+        return sent
+    }
+
+    private func assign(_ icon: MenuIcon, to group: MenuIconGroup, at index: Int?) {
         var keys = hiddenKeys
         if group == .hidden { keys.insert(icon.key) }
         else { keys.remove(icon.key) }
         saveHidden(keys)
+        if let index, group != .visible {
+            foldedOrder.place(icon, in: group, at: index, icons: icons, hiddenKeys: keys)
+            icons = foldedOrder.sorted(icons)
+        }
         notice = nil
     }
 
@@ -191,6 +241,12 @@ final class MenuSection: NSObject, ObservableObject {
     private func expand() {
         if chevron == nil {
             chevron = item("Tiroir.chevron", length: NSStatusItem.squareLength)
+            if let button = chevron?.button {
+                strip.track(button) { [weak self] in
+                    guard let self, self.canHover(), !self.busy, !self.loading else { return }
+                    self.showStrip(hover: true)
+                }
+            }
             divider = item("Tiroir.divider", length: 0)
             divider?.button?.image = nil
             divider?.button?.isEnabled = false
@@ -229,7 +285,7 @@ final class MenuSection: NSObject, ObservableObject {
         button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
             .withSymbolConfiguration(.init(pointSize: 13, weight: .semibold))
         button?.setAccessibilityLabel(label)
-        button?.toolTip = label
+        button?.toolTip = symbol == "chevron.down" ? nil : label
     }
 
     @objc private func pressed(_ sender: NSStatusBarButton) {
@@ -237,17 +293,19 @@ final class MenuSection: NSObject, ObservableObject {
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             strip.dismiss()
             manage?()
-        } else if strip.isVisible {
-            strip.dismiss()
         } else if state == .expanded || !CGPreflightScreenCaptureAccess() || event?.modifierFlags.contains(.option) == true {
             toggle()
             if notice != nil { manage?() }
+        } else if strip.isVisible {
+            if !strip.fromHover { strip.dismiss() }
         } else {
             showStrip()
         }
     }
 
-    func showStrip() {
+    func showStrip() { showStrip(hover: false) }
+
+    private func showStrip(hover: Bool) {
         guard state == .collapsed, CGPreflightScreenCaptureAccess() else { return }
         let hidden = collapsedWindowIDs
         if let hidden, !hidden.isSubset(of: Set(icons.map(\.id))) {
@@ -261,10 +319,10 @@ final class MenuSection: NSObject, ObservableObject {
                 guard !Task.isCancelled else { return }
                 self.collapse()
                 do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
-                self.presentStrip(hidden: self.collapsedWindowIDs)
+                self.presentStrip(hidden: self.collapsedWindowIDs, hover: hover)
             }
         } else {
-            presentStrip(hidden: hidden)
+            presentStrip(hidden: hidden, hover: hover)
         }
     }
 
@@ -287,12 +345,12 @@ final class MenuSection: NSObject, ObservableObject {
         return Set(current)
     }
 
-    private func presentStrip(hidden: Set<CGWindowID>?) {
+    private func presentStrip(hidden: Set<CGWindowID>?, hover: Bool) {
         guard state == .collapsed, let button = chevron?.button else { return }
         let items = icons.filter {
             (hidden?.contains($0.id) ?? $0.hiddenWhenCollapsed) && !hiddenKeys.contains($0.key)
         }
-        strip.show(items, at: button, manage: { [weak self] in self?.manage?() },
+        strip.show(items, at: button, hover: hover,
                    select: { [weak self] icon, shift in self?.activate(icon, shift: shift) })
     }
 
@@ -354,7 +412,14 @@ struct MenuBarLayout: Equatable {
 
     func destination(for frame: CGRect, movingRight: Bool) -> CGPoint {
         let margin = max(6, frame.width / 2)
-        return CGPoint(x: movingRight ? divider.maxX + margin : divider.minX - margin, y: divider.midY)
+        return CGPoint(x: movingRight ? chevron.maxX + margin : divider.minX - margin, y: divider.midY)
+    }
+
+    func destination(for frame: CGRect, beside other: CGRect, after: Bool) -> CGPoint {
+        // À mi-largeur macOS hésite entre les deux emplacements. Viser l’intérieur du côté choisi.
+        let inset = min(other.width, frame.width) / 5
+        let x = after ? other.maxX - inset : other.minX + inset
+        return CGPoint(x: x, y: divider.midY)
     }
 
     func isIcon(_ frame: CGRect) -> Bool {

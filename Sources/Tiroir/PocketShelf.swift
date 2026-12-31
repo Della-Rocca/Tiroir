@@ -20,6 +20,7 @@ final class PocketShelf {
     private var lastChange = 0
     private var dragging = false
     private var targeted = false
+    private var waitingForFirstDrop = false
     private var manuallyPlaced = false
     private var dismissal: Task<Void, Never>?
     @Published private(set) var items: [URL] = []
@@ -75,7 +76,7 @@ final class PocketShelf {
         if panel?.isVisible != true || (items.isEmpty && panel?.screen != screen) { present(on: screen) }
     }
 
-    private func finishTracking() {
+    func finishTracking() {
         timer?.invalidate()
         timer = nil
         dragging = false
@@ -91,6 +92,7 @@ final class PocketShelf {
     func toggle(at button: NSStatusBarButton) {
         guard !isVisible else { close(); return }
         dismissal?.cancel()
+        waitingForFirstDrop = items.isEmpty
         dropButton = button
         manuallyPlaced = false
         present(on: button.window?.screen ?? currentScreen)
@@ -130,6 +132,7 @@ final class PocketShelf {
     }
 
     func stage(_ urls: [URL]) {
+        if !urls.isEmpty { waitingForFirstDrop = false }
         var seen = Set(items)
         items.append(contentsOf: urls.filter { seen.insert($0).inserted })
     }
@@ -141,6 +144,7 @@ final class PocketShelf {
     }
 
     func clear() {
+        waitingForFirstDrop = false
         items.removeAll()
         endDrag()
     }
@@ -152,6 +156,7 @@ final class PocketShelf {
     }
 
     func close() {
+        waitingForFirstDrop = false
         dismissal?.cancel()
         targeted = false
         finishTracking()
@@ -160,7 +165,8 @@ final class PocketShelf {
     }
 
     private func closeIfEmpty() {
-        if items.isEmpty {
+        // Un clic dans le Finder peut simplement compléter la sélection en cours.
+        if items.isEmpty && !waitingForFirstDrop {
             dropButton = nil
             panel?.orderOut(nil)
         }

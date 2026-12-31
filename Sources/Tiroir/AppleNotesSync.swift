@@ -1,11 +1,13 @@
 import CryptoKit
-import Foundation
+import AppKit
+import Combine
 import SwiftUI
 
 @MainActor
 final class AppleNotesSync: ObservableObject {
     enum Status: Equatable {
         case idle
+        case waitingForNotes
         case running
         case completed
         case conflict
@@ -53,6 +55,7 @@ final class AppleNotesSync: ObservableObject {
     private var running = false
     private var requested = false
     private var generation = 0
+    private var launchObserver: AnyCancellable?
 
     init(notebook: Notebook, directory: URL, client: any AppleNotesClient, defaults: UserDefaults?) {
         self.notebook = notebook
@@ -60,6 +63,14 @@ final class AppleNotesSync: ObservableObject {
         self.client = client
         self.defaults = defaults
         enabled = defaults?.bool(forKey: Self.preferenceKey) ?? false
+        launchObserver = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)
+            .compactMap { $0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication }
+            .filter { $0.bundleIdentifier == ScriptAppleNotesClient.bundleID }
+            .sink { [weak self] _ in self?.notesDidLaunch() }
+    }
+
+    func notesDidLaunch() {
+        if status == .waitingForNotes || running { synchronize() }
     }
 
     func setEnabled(_ enabled: Bool) {
@@ -68,7 +79,7 @@ final class AppleNotesSync: ObservableObject {
         defaults?.set(enabled, forKey: Self.preferenceKey)
         generation += 1
         if enabled {
-            synchronize()
+            synchronize(allowLaunch: true)
         } else {
             scheduled?.cancel()
             scheduled = nil
@@ -77,7 +88,7 @@ final class AppleNotesSync: ObservableObject {
         }
     }
 
-    func synchronize(after delay: Duration = .zero) {
+    func synchronize(after delay: Duration = .zero, allowLaunch: Bool = false) {
         guard enabled else { return }
         if running {
             requested = true
@@ -88,7 +99,7 @@ final class AppleNotesSync: ObservableObject {
             do { try await Task.sleep(for: delay) } catch { return }
             guard let self, !Task.isCancelled else { return }
             self.scheduled = nil
-            await self.synchronizeNow()
+            await self.synchronizeNow(allowLaunch: allowLaunch)
         }
     }
 
@@ -121,7 +132,7 @@ final class AppleNotesSync: ObservableObject {
         }
     }
 
-    func synchronizeNow() async {
+    func synchronizeNow(allowLaunch: Bool = false) async {
         guard enabled, !running else { return }
         scheduled?.cancel()
         scheduled = nil
@@ -136,9 +147,11 @@ final class AppleNotesSync: ObservableObject {
             }
         }
         do {
-            let result = try await reconcile(generation: startingGeneration)
+            let result = try await reconcile(generation: startingGeneration, allowLaunch: allowLaunch)
             try checkActive(startingGeneration)
             status = result
+        } catch AppleNotesError.notRunning {
+            if enabled, generation == startingGeneration { status = .waitingForNotes }
         } catch is CancellationError {
             if enabled { status = .idle }
         } catch {
@@ -147,12 +160,12 @@ final class AppleNotesSync: ObservableObject {
         }
     }
 
-    private func reconcile(generation: Int) async throws -> Status {
+    private func reconcile(generation: Int, allowLaunch: Bool) async throws -> Status {
         guard let notebook, !notebook.loadFailed, notebook.flush(scheduleSync: false) else {
             throw AppleNotesError.localNotesUnavailable
         }
         let original = try loadJournal()
-        let snapshot = try await client.snapshot(expectedFolderID: original.folderID)
+        let snapshot = try await client.snapshot(expectedFolderID: original.folderID, allowLaunch: allowLaunch)
         try checkActive(generation)
         guard original.folderID == nil || original.folderID == snapshot.folderID else { throw AppleNotesError.folderChanged }
         var next = try loadJournal()

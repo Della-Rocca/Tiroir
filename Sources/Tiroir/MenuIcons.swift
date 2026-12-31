@@ -103,18 +103,33 @@ struct MenuIcon: Identifiable {
 }
 
 extension MenuIcon {
-    /// Ne transporte une icône que si elle est encore à la même place et au premier plan.
-    @MainActor func move(across layout: MenuBarLayout) async -> Bool {
-        guard movable, layout.canCollapse, layout.isIcon(frame),
-              hiddenWhenCollapsed == (frame.midX < layout.divider.midX), AXIsProcessTrusted(),
-              CGPreflightScreenCaptureAccess(), NSEvent.pressedMouseButtons == 0,
-              NSApp.isActive, Self.isAtFront(id, frame: frame) else { return false }
-        let start = CGPoint(x: frame.midX, y: frame.midY)
-        let end = layout.destination(for: frame, movingRight: hiddenWhenCollapsed)
+    // macOS garde les fenêtres sous l’encoche dans la liste des icônes, sans accepter de clic dessus.
+    struct Position {
+        let frame: CGRect
+        let onScreen: Bool
+    }
+
+    func position(in layout: MenuBarLayout) -> Position? {
+        guard let info = (CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]])?.first,
+              info[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.statusWindow)),
+              let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+              let current = CGRect(dictionaryRepresentation: bounds), layout.isIcon(current),
+              hiddenWhenCollapsed == (current.midX < layout.divider.midX) else { return nil }
+        return Position(frame: current, onScreen: info[kCGWindowIsOnscreen as String] as? Bool == true)
+    }
+
+    @MainActor func move(in layout: MenuBarLayout, to end: CGPoint) async -> Bool {
+        guard movable, layout.canCollapse, AXIsProcessTrusted(), CGPreflightScreenCaptureAccess(),
+              NSEvent.pressedMouseButtons == 0, NSApp.isActive, layout.screen.contains(end),
+              let current = position(in: layout), current.onScreen,
+              Self.isAtFront(id, frame: current.frame) else { return false }
+        let start = CGPoint(x: current.frame.midX, y: current.frame.midY)
         let drag = Self.commandDrag(from: start, to: end)
         guard !drag.isEmpty, let cursor = CGEvent(source: nil)?.location else { return false }
         // Un glissement commencé doit toujours se terminer, même si le panneau se ferme.
         for event in drag {
+            // Le Centre de contrôle doit avoir fini de déplacer les voisins avant le relâchement.
+            if event.type == .leftMouseUp { try? await Task.sleep(for: .milliseconds(90)) }
             event.post(tap: .cghidEventTap)
             try? await Task.sleep(for: .milliseconds(16))
         }
@@ -189,7 +204,7 @@ extension MenuIcon {
     }
 
     static func commandDrag(from start: CGPoint, to end: CGPoint) -> [CGEvent] {
-        let steps = 8
+        let steps = min(24, max(8, Int(ceil(abs(end.x - start.x) / 12))))
         var events = [CGEvent]()
         var previous = start
         let source = CGEventSource(stateID: .combinedSessionState)
@@ -209,5 +224,40 @@ extension MenuIcon {
             previous = point
         }
         return events
+    }
+}
+
+enum MenuIconPlacement {
+    case unchanged, folded, across
+    case beside(MenuIcon, after: Bool)
+
+    var neighbor: MenuIcon? {
+        if case .beside(let icon, _) = self { return icon }
+        return nil
+    }
+
+    // Le rang de dépôt est calculé dans la rangée sans l’icône soulevée.
+    static func plan(for icon: MenuIcon, group: MenuIconGroup, index: Int?, icons: [MenuIcon]) -> Self {
+        guard group == .visible else { return icon.hiddenWhenCollapsed ? .folded : .across }
+        guard let index else { return icon.hiddenWhenCollapsed ? .across : .unchanged }
+        let visible = icons.filter { !$0.hiddenWhenCollapsed }
+        let others = visible.filter { $0.id != icon.id }
+        let end = others.lastIndex(where: { $0.movable }).map { $0 + 1 } ?? 0
+        let rank = min(max(0, index), end)
+        let oldRank = visible.firstIndex { $0.id == icon.id }
+        if oldRank == rank { return .unchanged }
+        if rank > 0 && (oldRank ?? -1) < rank { return .beside(others[rank - 1], after: true) }
+        if rank < end { return .beside(others[rank], after: false) }
+        return .across
+    }
+
+    func matches(_ icon: MenuIcon, in icons: [MenuIcon]) -> Bool {
+        switch self {
+        case .across: return true // Le changement de côté est vérifié par l’appelant.
+        case .beside(let reference, let after):
+            guard !icon.hiddenWhenCollapsed, let other = icons.first(where: { $0.id == reference.id }) else { return false }
+            return after == (icon.frame.midX > other.frame.midX)
+        case .unchanged, .folded: return false
+        }
     }
 }

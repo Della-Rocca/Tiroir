@@ -7,6 +7,31 @@ import Testing
 struct AppleNotesTests {
     private let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
 
+    @Test func automaticSyncNeverLaunchesClosedNotes() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let suite = "TiroirTests.Notes.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "notes.appleNotesSync")
+        let client = TestAppleNotesClient()
+        await client.setRunning(false)
+        let book = Notebook(directory: directory, appleNotesClient: client, appleNotesDefaults: defaults)
+        book.appleNotes.synchronize()
+        try await waitForSync { book.appleNotes.status == .waitingForNotes }
+        book.edit("Texte local", on: 0)
+        book.leaveNotes()
+        #expect(try String(contentsOf: book.pages[0].file, encoding: .utf8) == "Texte local")
+        await book.appleNotes.synchronizeNow(allowLaunch: false)
+        #expect(book.appleNotes.status == .waitingForNotes)
+        #expect(book.appleNotes.enabled)
+        #expect(await client.snapshotCount == 0)
+        await client.setRunning(true)
+        book.appleNotes.notesDidLaunch()
+        try await waitForSync { book.appleNotes.status == .completed }
+        #expect(await client.creationCount == 1)
+        #expect(await client.note(id: "new-1")?.plaintext == "Texte local")
+    }
+
     @Test func disabledNotebookUsesOnlyLocalFiles() async throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let client = TestAppleNotesClient()
@@ -175,6 +200,8 @@ struct AppleNotesTests {
 private actor TestAppleNotesClient: AppleNotesClient {
     func open(id: String) async throws {}
     func openFolder(id: String) async throws {}
+    private var running = true
+    func setRunning(_ value: Bool) { running = value }
     private var folderID = "folder"
     private var notes: [String: AppleNotesRemoteNote] = [:]
     private var failAfterNextCreation = false
@@ -194,7 +221,8 @@ private actor TestAppleNotesClient: AppleNotesClient {
 
     func loseNextCreationReply() { failAfterNextCreation = true }
 
-    func snapshot(expectedFolderID: String?) async throws -> AppleNotesSnapshot {
+    func snapshot(expectedFolderID: String?, allowLaunch: Bool) async throws -> AppleNotesSnapshot {
+        guard running || allowLaunch else { throw AppleNotesError.notRunning }
         snapshotCount += 1
         guard expectedFolderID == nil || expectedFolderID == folderID else { throw AppleNotesError.folderChanged }
         return AppleNotesSnapshot(folderID: folderID, notes: notes.values.sorted { $0.id < $1.id })
